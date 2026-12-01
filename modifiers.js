@@ -2309,6 +2309,24 @@ window.BEACON_MODIFIERS = {
         0.5
       ]
     ],
+    "pizza_sauce_side": [
+      [
+        "Ranch on the side",
+        0.5
+      ],
+      [
+        "Blue Cheese on the side",
+        0.5
+      ],
+      [
+        "BBQ on the side",
+        0.5
+      ],
+      [
+        "Buffalo on the side",
+        0.5
+      ]
+    ],
     "wing_side": [
       [
         "No Celery",
