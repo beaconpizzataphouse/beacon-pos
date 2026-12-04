@@ -372,13 +372,16 @@
   }
 
   /* Build a sandwich cart line from a finished modifier flow.
-     cheeseNames / veggieNames / meatNames: raw Square option names,
-     in tap order, priced from the cheese / veggie_addons / meats
-     sets. Nothing picked on a step = no change on that step; a
-     sandwich with nothing picked anywhere is the plain sandwich.
-     Square's data has no "No ..." removal option and no condiment
-     set at all, so removals and condiments stay in the Notes field. */
-  function buildSandwichLine(name, priceCents, cheeseNames, veggieNames, meatNames) {
+     cheeseNames / veggieNames / meatNames / condimentNames: raw
+     Square option names, in tap order, priced from the cheese /
+     veggie_addons / meats / condiments sets. Condiments are $0, so
+     they add no cost but still show in the detail. Nothing picked
+     on a step = no change on that step; a sandwich with nothing
+     picked anywhere is the plain sandwich. Square's data has no
+     "No ..." removal option, so removals stay in the Notes field.
+     (Condiments used to stay in Notes too; they have their own set
+     now — Mayo, Mustard, Ketchup, Spicy Mustard, free.) */
+  function buildSandwichLine(name, priceCents, cheeseNames, veggieNames, meatNames, condimentNames) {
     var mods = [];
     function addMods(setKey, names) {
       (names || []).forEach(function (n) {
@@ -388,6 +391,7 @@
     addMods("cheese", cheeseNames);
     addMods("veggie_addons", veggieNames);
     addMods("meats", meatNames);
+    addMods("condiments", condimentNames);
     var total = priceCents;
     for (var i = 0; i < mods.length; i++) total += mods[i].priceCents;
     var detail = mods.length
@@ -1317,7 +1321,8 @@
       step: "cheese",
       cheese: {}, cheeseOrder: [],
       veggies: {}, veggiesOrder: [],
-      meats: {}, meatsOrder: []
+      meats: {}, meatsOrder: [],
+      condiments: {}, condimentsOrder: []
     };
     renderFlow();
     var modal = el("flow-modal");
@@ -1386,7 +1391,8 @@
       return { kind: "sandwich", name: f.name, priceCents: f.priceCents,
         cheeseOrder: (f.cheeseOrder || []).slice(),
         veggiesOrder: (f.veggiesOrder || []).slice(),
-        meatsOrder: (f.meatsOrder || []).slice() };
+        meatsOrder: (f.meatsOrder || []).slice(),
+        condimentsOrder: (f.condimentsOrder || []).slice() };
     }
     if (f.kind === "pasta") {
       return { kind: "pasta", name: f.name, priceCents: f.priceCents,
@@ -1436,7 +1442,9 @@
         step: "cheese",
         cheese: setFromOrder(p.cheeseOrder), cheeseOrder: p.cheeseOrder.slice(),
         veggies: setFromOrder(p.veggiesOrder), veggiesOrder: p.veggiesOrder.slice(),
-        meats: setFromOrder(p.meatsOrder), meatsOrder: p.meatsOrder.slice() };
+        meats: setFromOrder(p.meatsOrder), meatsOrder: p.meatsOrder.slice(),
+        condiments: setFromOrder(p.condimentsOrder || []),
+        condimentsOrder: (p.condimentsOrder || []).slice() };
     } else if (p.kind === "pasta") {
       f = { kind: "pasta", name: p.name, priceCents: p.priceCents,
         step: "sauce", sauce: p.sauce, noodle: p.noodle,
@@ -1642,10 +1650,16 @@
           return optBtnHTML("veggie", o.name, o.display, o.priceCents, !!f.veggies[o.name]);
         }).join("") + "</div>";
         footHTML = footBackHTML("Back") + footDoneHTML("Next", false);
-      } else {
+      } else if (f.step === "meats") {
         s = "Add meats? (optional)";
         html = '<div class="flow-grid">' + modOptions("meats").map(function (o) {
           return optBtnHTML("meat", o.name, o.display, o.priceCents, !!f.meats[o.name]);
+        }).join("") + "</div>";
+        footHTML = footBackHTML("Back") + footDoneHTML("Next", false);
+      } else {
+        s = "Add condiments? (optional)";
+        html = '<div class="flow-grid">' + modOptions("condiments").map(function (o) {
+          return optBtnHTML("condiment", o.name, o.display, o.priceCents, !!f.condiments[o.name]);
         }).join("") + "</div>";
         footHTML = footBackHTML("Back") + footDoneHTML(addLabel, false);
       }
@@ -1788,6 +1802,9 @@
     } else if (action === "meat") {
       togglePick(f.meats, f.meatsOrder, value);
       renderFlow();
+    } else if (action === "condiment") {
+      togglePick(f.condiments, f.condimentsOrder, value);
+      renderFlow();
     } else if (action === "sauce-pasta") {
       f.sauce = value;
       f.step = "noodle";
@@ -1844,7 +1861,8 @@
     } else if (f.kind === "sandwich") {
       if (f.step === "cheese") closeFlow();
       else if (f.step === "veggies") { f.step = "cheese"; renderFlow(); }
-      else { f.step = "veggies"; renderFlow(); }
+      else if (f.step === "meats") { f.step = "veggies"; renderFlow(); }
+      else { f.step = "meats"; renderFlow(); }
     } else if (f.kind === "pasta") {
       if (f.step === "sauce") closeFlow();
       else if (f.step === "noodle") { f.step = "sauce"; renderFlow(); }
@@ -1875,7 +1893,8 @@
     } else if (f.kind === "wings" && f.step === "extras") finishWingFlow();
     else if (f.kind === "sandwich" && f.step === "cheese") { f.step = "veggies"; renderFlow(); }
     else if (f.kind === "sandwich" && f.step === "veggies") { f.step = "meats"; renderFlow(); }
-    else if (f.kind === "sandwich" && f.step === "meats") finishSandwichFlow();
+    else if (f.kind === "sandwich" && f.step === "meats") { f.step = "condiments"; renderFlow(); }
+    else if (f.kind === "sandwich" && f.step === "condiments") finishSandwichFlow();
     else if (f.kind === "pasta" && f.step === "addins") finishPastaFlow();
     else if (f.kind === "soup" && f.step === "addons") finishSoupFlow();
   }
@@ -1911,7 +1930,7 @@
     var f = state.flow;
     if (!f) return;
     var line = buildSandwichLine(f.name, f.priceCents,
-      f.cheeseOrder, f.veggiesOrder, f.meatsOrder);
+      f.cheeseOrder, f.veggiesOrder, f.meatsOrder, f.condimentsOrder);
     if (line) addFlowLine(line, flowPayload(f));
     closeFlow();
     renderCart();

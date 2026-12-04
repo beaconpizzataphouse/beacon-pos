@@ -2329,6 +2329,24 @@ window.BEACON_MODIFIERS = {
         0.52
       ]
     ],
+    "condiments": [
+      [
+        "Mayo",
+        0.0
+      ],
+      [
+        "Mustard",
+        0.0
+      ],
+      [
+        "Ketchup",
+        0.0
+      ],
+      [
+        "Spicy Mustard",
+        0.0
+      ]
+    ],
     "wing_side": [
       [
         "No Celery",
