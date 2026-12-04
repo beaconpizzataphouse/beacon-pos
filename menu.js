@@ -279,40 +279,8 @@ window.BEACON_MENU = {
       "label": "Apps & Sides",
       "items": [
         {
-          "name": "Chips",
-          "price": 1.53
-        },
-        {
-          "name": "Corn Tortilla",
-          "price": 3.09
-        },
-        {
-          "name": "Flour Tortilla",
-          "price": 3.09
-        },
-        {
           "name": "Garlic Cheesy Bread",
           "price": 13.38
-        },
-        {
-          "name": "Hot Honey",
-          "price": 4.12
-        },
-        {
-          "name": "Hot honey",
-          "price": 6.18
-        },
-        {
-          "name": "Large side of fruit or veggies",
-          "price": 2.58
-        },
-        {
-          "name": "Large side of meat",
-          "price": 4.12
-        },
-        {
-          "name": "Marinara",
-          "price": 0.26
         },
         {
           "name": "Parmesan Garlic Bites",
@@ -321,22 +289,6 @@ window.BEACON_MENU = {
         {
           "name": "Potato Skins",
           "price": 13.38
-        },
-        {
-          "name": "Prime Rib Dinner Special",
-          "price": 30.85
-        },
-        {
-          "name": "Ranch",
-          "price": 0.52
-        },
-        {
-          "name": "Small side of fruit or veggie",
-          "price": 1.29
-        },
-        {
-          "name": "Small side of meat",
-          "price": 2.06
         }
       ]
     },
