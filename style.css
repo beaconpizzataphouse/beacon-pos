@@ -147,12 +147,17 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 .group-head:first-child { margin-top: 0; }
 
-/* drink group jump chips */
+/* drink group jump chips — filter, not scroll */
 .drink-jump {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  padding: 8px 0;
   margin-bottom: 12px;
+  background: var(--bg);
 }
 .jump-chip {
   min-height: 44px;
@@ -163,6 +168,11 @@ button:disabled { opacity: 0.45; cursor: default; }
   background: #fff;
   border: 2px solid var(--accent);
   border-radius: 999px;
+}
+.jump-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
 }
 
 /* ---------- cart ---------- */

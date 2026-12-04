@@ -64,6 +64,7 @@
   var state = {
     tab: "pizzas",
     view: "order",          // "order" | "orders" | "reports"
+    drinkGroup: null,       // Drinks tab filter: null = all groups, else a group index
     cart: [],               // { key, name, size, priceCents, qty, notes, category, detail, mods }
     orderType: "dine-in",
     tableName: "",
@@ -725,8 +726,12 @@
       return cat.items.map(pizzaButtonHTML).join("");
     }
     if (cat.kind === "grouped") {
+      /* Drinks: the jump chips filter the screen to one group
+         instead of scrolling to it, so tapping "Cans" swaps the
+         whole grid to cans. drinkGroup null = show every group. */
       var html = "";
       cat.groups.forEach(function (g, gi) {
+        if (state.drinkGroup !== null && state.drinkGroup !== gi) return;
         html += '<h3 class="group-head" id="drink-group-' + gi + '">' + esc(g.label) + "</h3>";
         html += g.items.map(function (it) { return itemButtonHTML(it, cat.id); }).join("");
       });
@@ -738,8 +743,14 @@
   function drinkJumpHTML() {
     var cat = categoryById("drinks");
     if (!cat || state.tab !== "drinks") return "";
-    return cat.groups.map(function (g, gi) {
-      return '<button type="button" class="jump-chip" data-group="' + gi + '">' +
+    /* "All" plus one chip per group. The chips filter the screen
+       (see onJumpClick) — they stay pinned at the top, so Draft and
+       Cans are one tap apart. */
+    var html = '<button type="button" class="jump-chip' +
+      (state.drinkGroup === null ? " active" : "") + '" data-group="all">All</button>';
+    return html + cat.groups.map(function (g, gi) {
+      return '<button type="button" class="jump-chip' +
+        (state.drinkGroup === gi ? " active" : "") + '" data-group="' + gi + '">' +
         esc(g.label) + "</button>";
     }).join("");
   }
@@ -1785,6 +1796,7 @@
     var btn = closestBtn(e.target, "data-tab");
     if (!btn) return;
     state.tab = btn.getAttribute("data-tab");
+    state.drinkGroup = null;   /* Drinks reopens on All */
     renderTabs();
     renderGrid();
   }
@@ -1814,8 +1826,13 @@
   function onJumpClick(e) {
     var chip = closestBtn(e.target, "data-group");
     if (!chip) return;
-    var head = el("drink-group-" + chip.getAttribute("data-group"));
-    if (head && head.scrollIntoView) head.scrollIntoView({ behavior: "smooth", block: "start" });
+    /* Filter the screen to that group instead of scrolling to it:
+       tapping "Cans" swaps the whole grid to cans, and the chips
+       stay at the top for a quick tap back to Draft. */
+    var g = chip.getAttribute("data-group");
+    state.drinkGroup = (g === "all") ? null : parseInt(g, 10);
+    renderGrid();
+    if (typeof window !== "undefined" && window.scrollTo) window.scrollTo(0, 0);
   }
 
   function onCartClick(e) {
