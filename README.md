@@ -180,6 +180,47 @@ behind a 4-digit code (Vince, Nov 22 2026):
   Safari > Advanced > Website Data), then setting a new code on
   the next tap of Reports.
 
+### Employee login (PIN-only)
+
+Who took the order — the name rides on every order, receipt,
+kitchen/bar ticket, KDS ticket, backup, and the Reports "by
+employee" breakdown (Vince, Dec 4 2026):
+
+- **The login list is Bernie, Vince, Chris, Ebey** — the people who
+  ring up customers. The nightly-count crew (Alacia, Layla, Ayva,
+  Hailey, Kaitlyne) do counts, not the till, so they are not on it.
+- **PIN-only, no name picker.** The POS shows a PIN pad; the
+  employee types their unique 4-digit code and the code itself
+  identifies who they are. One step: 4 digits, logged in.
+- **No codes in this repo.** Vince sets the four codes ON THE POS,
+  in the manager setup — first run it opens on load; later it is
+  "Manager setup" on the login pad. The code-to-name map lives
+  ONLY in the iPad's localStorage (`beacon-pos-employee-codes-v1`),
+  the same pattern as the Reports PIN. The test suites scan
+  `app.js` for any hard-coded 4-digit string and fail if one
+  appears. A blank box in the setup keeps that person's existing
+  code; two people can't share a code.
+- **The employee chip** in the top bar shows who is logged in
+  ("Log in" when nobody is). Tap it to log in or switch.
+- **Auto-logout after 2 minutes of no activity** ("resets after no
+  motion"). Any tap resets the timer. It never logs anyone out
+  mid-order: while a cart is being built the timer does not run,
+  and the logout refuses to fire with a non-empty cart — the
+  logout happens once the order is sent or the cart is cleared.
+  The cart is never cleared by a logout. The timeout is one
+  constant at the top of the login code in `app.js`
+  (`EMPLOYEE_IDLE_TIMEOUT_MS`).
+- **Print receipt** (front register, which has no CloudPRNT): the
+  "Print receipt" button on the order confirmation — and the
+  Receipt button on each saved order — renders the customer
+  receipt and calls the iPad's print dialog. The receipt matches
+  the Square receipt Vince sent Dec 4 2026 (logo, business name +
+  address with date/time/employee, ticket number, FOR HERE /
+  TAKEOUT, items with mods + prices, Subtotal / Sales Tax / Total,
+  the cash-discount notice, the 18% gratuity line, "Thank
+  you!!!"). No surcharge wording anywhere — the cash-discount
+  notice replaces it.
+
 ## Next steps (not built yet)
 
 - **Pasta/sandwich extras Square doesn't price:** the sets have no
