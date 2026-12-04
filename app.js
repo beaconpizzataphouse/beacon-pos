@@ -394,8 +394,11 @@
     addMods("condiments", condimentNames);
     var total = priceCents;
     for (var i = 0; i < mods.length; i++) total += mods[i].priceCents;
+    /* The ticket reads "sandwich is dry" for the Dry condiment
+       (Vince, Dec 3 2026) — the button and the stored mod name
+       stay "Dry", only the detail wording changes. */
     var detail = mods.length
-      ? "+ " + mods.map(function (m) { return m.name; }).join(", ") : "";
+      ? "+ " + mods.map(function (m) { return m.name === "Dry" ? "sandwich is dry" : m.name; }).join(", ") : "";
     return { name: name, size: "", priceCents: total,
              detail: detail, mods: mods, category: "sandwiches" };
   }
@@ -1803,7 +1806,23 @@
       togglePick(f.meats, f.meatsOrder, value);
       renderFlow();
     } else if (action === "condiment") {
-      togglePick(f.condiments, f.condimentsOrder, value);
+      /* Dry is mutually exclusive with the sauces: picking Dry
+         clears any picked sauce, and picking a sauce clears Dry.
+         Dry is a $0 condiment, so it flows through buildSandwichLine
+         and shows as "+ Dry" on the ticket. */
+      if (value === "Dry") {
+        if (f.condiments["Dry"]) {
+          togglePick(f.condiments, f.condimentsOrder, "Dry");
+        } else {
+          Object.keys(f.condiments).forEach(function (k) { delete f.condiments[k]; });
+          f.condimentsOrder.length = 0;
+          f.condiments["Dry"] = true;
+          f.condimentsOrder.push("Dry");
+        }
+      } else {
+        if (f.condiments["Dry"]) togglePick(f.condiments, f.condimentsOrder, "Dry");
+        togglePick(f.condiments, f.condimentsOrder, value);
+      }
       renderFlow();
     } else if (action === "sauce-pasta") {
       f.sauce = value;
