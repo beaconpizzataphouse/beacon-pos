@@ -3,7 +3,9 @@
    modifier lists, read from the Dashboard Nov 22 2026). Do not
    hand-edit prices here; fix them in Square, re-read modifiers.json,
    and re-run generate_modifiers.py.
-   Prices are in dollars, as Square lists them, except two noted below.
+   Prices are in dollars: Square price + 3% (MARKUP), the card price
+   (Vince, Dec 3 2026). Cash customers get the 3% back as an
+   automatic cash discount in app.js.
    A null price means Square's price field was blank — the app treats
    it as $0.00.
    NOTE: Left Side 10" "Chicken Bacon Ranch" is $310.00 in Square
@@ -26,31 +28,31 @@ window.BEACON_MODIFIERS = {
     "cheese": [
       [
         "American",
-        0.5
+        0.52
       ],
       [
         "Cheddar",
-        0.5
+        0.52
       ],
       [
         "Cream Cheese",
-        0.5
+        0.52
       ],
       [
         "Muenster",
-        0.5
+        0.52
       ],
       [
         "Pepper Jack",
-        0.5
+        0.52
       ],
       [
         "Provolone",
-        0.5
+        0.52
       ],
       [
         "Swiss",
-        0.5
+        0.52
       ]
     ],
     "choice_of_sauce": [
@@ -60,11 +62,11 @@ window.BEACON_MODIFIERS = {
       ],
       [
         "White Sauce",
-        0.5
+        0.52
       ],
       [
         "Pink Sauce",
-        1.0
+        1.03
       ]
     ],
     "common": [
@@ -80,117 +82,117 @@ window.BEACON_MODIFIERS = {
     "extra_toppings": [
       [
         "Artichoke",
-        0.6
+        0.62
       ],
       [
         "Anchovies",
-        4.0
+        4.12
       ],
       [
         "Bacon",
-        1.5
+        1.55
       ],
       [
         "Banana Peppers",
-        0.6
+        0.62
       ],
       [
         "Basil",
-        0.6
+        0.62
       ],
       [
         "Broccoli",
-        0.75
+        0.77
       ],
       [
         "Chicken",
-        2.0
+        2.06
       ],
       [
         "Extra Cheese",
-        1.0
+        1.03
       ],
       [
         "Feta",
-        0.6
+        0.62
       ],
       [
         "Garlic",
-        0.6
+        0.62
       ],
       [
         "Green Peppers",
-        0.6
+        0.62
       ],
       [
         "Ground Beef W/ Taco Seasoning",
-        1.75
+        1.8
       ],
       [
         "Ham",
-        1.5
+        1.55
       ],
       [
         "Italian Sausage",
-        1.5
+        1.55
       ],
       [
         "Jalapeños",
-        0.6
+        0.62
       ],
       [
         "Mushrooms",
-        0.6
+        0.62
       ],
       [
         "Olives",
-        0.6
+        0.62
       ],
       [
         "Onions",
-        0.6
+        0.62
       ],
       [
         "Pepperoni",
-        1.5
+        1.55
       ],
       [
         "Peperoncini",
-        0.6
+        0.62
       ],
       [
         "Pineapple",
-        0.6
+        0.62
       ],
       [
         "Pink Sauce",
-        0.5
+        0.52
       ],
       [
         "Red sauce",
-        0.25
+        0.26
       ],
       [
         "Salami",
-        1.75
+        1.8
       ],
       [
         "Spinach",
-        0.6
+        0.62
       ],
       [
         "Tomatoes",
-        0.6
+        0.62
       ],
       [
         "White sauce",
-        0.5
+        0.52
       ]
     ],
     "flats_drums": [
       [
         "All Flats",
-        3.0
+        3.09
       ],
       [
         "All Drums",
@@ -234,781 +236,781 @@ window.BEACON_MODIFIERS = {
     "left_10": [
       [
         "Artichoke",
-        0.35
+        0.36
       ],
       [
         "Anchovies",
-        4.5
+        4.64
       ],
       [
         "Bacon",
-        0.7
+        0.72
       ],
       [
         "Basil",
-        0.35
+        0.36
       ],
       [
         "Banana Peppers",
-        0.35
+        0.36
       ],
       [
         "Broccoli",
-        0.35
+        0.36
       ],
       [
         "Chicken",
-        1.0
+        1.03
       ],
       [
         "Extra Cheese",
-        0.3
+        0.31
       ],
       [
         "Feta",
-        0.35
+        0.36
       ],
       [
         "Garlic",
-        0.3
+        0.31
       ],
       [
         "Green Olives",
-        0.35
+        0.36
       ],
       [
         "Green Onions",
-        0.35
+        0.36
       ],
       [
         "Green Peppers",
-        0.35
+        0.36
       ],
       [
         "Ground Beef w/ taco seasoning",
-        1.0
+        1.03
       ],
       [
         "Ham",
-        0.75
+        0.77
       ],
       [
         "Italian Sausage",
-        0.75
+        0.77
       ],
       [
         "Jalapeños",
-        0.35
+        0.36
       ],
       [
         "Mushrooms",
-        0.35
+        0.36
       ],
       [
         "Onions",
-        0.35
+        0.36
       ],
       [
         "Olives",
-        0.35
+        0.36
       ],
       [
         "Pepperoni",
-        0.75
+        0.77
       ],
       [
         "Pepperoncini",
-        0.35
+        0.36
       ],
       [
         "Pineapple",
-        0.35
+        0.36
       ],
       [
         "Pink Sauce",
-        0.25
+        0.26
       ],
       [
         "Red sauce",
-        0.2
+        0.21
       ],
       [
         "Salami",
-        1.0
+        1.03
       ],
       [
         "Spinach",
-        0.35
+        0.36
       ],
       [
         "Tomatoes",
-        0.35
+        0.36
       ],
       [
         "White Sauce",
-        0.2
+        0.21
       ],
       [
         "BBQ Chicken",
-        3.1
+        3.19
       ],
       [
         "Beacon Supreme",
-        4.6
+        4.74
       ],
       [
         "Bernie",
-        2.6
+        2.68
       ],
       [
         "Classic Pepperoni",
-        1.1
+        1.13
       ],
       [
         "Hawaiian",
-        2.1
+        2.16
       ],
       [
         "Jibe",
-        2.6
+        2.68
       ],
       [
         "Mediteranean",
-        3.1
+        3.19
       ],
       [
         "Spicy Luau",
-        2.6
+        2.68
       ],
       [
         "Tree Hugger",
-        2.1
+        2.16
       ],
       [
         "Ultimate Cheese",
-        0.5
+        0.52
       ],
       [
         "Mexican Pizza",
-        2.6
+        2.68
       ],
       [
         "Buffalo Chicken Pizza",
-        3.1
+        3.19
       ],
       [
         "Chicken Bacon Ranch",
-        3.1
+        3.19
       ]
     ],
     "left_12": [
       [
         "Artichoke",
-        0.45
+        0.46
       ],
       [
         "Anchovies",
-        4.5
+        4.64
       ],
       [
         "Bacon",
-        1.0
+        1.03
       ],
       [
         "Banana Peppers",
-        0.45
+        0.46
       ],
       [
         "Basil",
-        0.45
+        0.46
       ],
       [
         "Broccoli",
-        0.45
+        0.46
       ],
       [
         "Chicken",
-        1.0
+        1.03
       ],
       [
         "Extra Cheese",
-        0.3
+        0.31
       ],
       [
         "Feta",
-        0.45
+        0.46
       ],
       [
         "Garlic",
-        0.35
+        0.36
       ],
       [
         "Green Olives",
-        0.45
+        0.46
       ],
       [
         "Green Onions",
-        0.45
+        0.46
       ],
       [
         "Green Peppers",
-        0.45
+        0.46
       ],
       [
         "Ground Beef w/ taco seasoning",
-        1.0
+        1.03
       ],
       [
         "Ham",
-        1.0
+        1.03
       ],
       [
         "Italian Sausage",
-        1.0
+        1.03
       ],
       [
         "Jalapeños",
-        0.45
+        0.46
       ],
       [
         "Mushrooms",
-        0.45
+        0.46
       ],
       [
         "Onions",
-        0.45
+        0.46
       ],
       [
         "Olives",
-        0.45
+        0.46
       ],
       [
         "Pepperoni",
-        1.0
+        1.03
       ],
       [
         "Pepperoncini",
-        0.45
+        0.46
       ],
       [
         "Pineapple",
-        0.45
+        0.46
       ],
       [
         "Pink Sauce",
-        0.35
+        0.36
       ],
       [
         "Red Sauce",
-        0.25
+        0.26
       ],
       [
         "Salami",
-        1.1
+        1.13
       ],
       [
         "Spinach",
-        0.45
+        0.46
       ],
       [
         "Tomatoes",
-        0.45
+        0.46
       ],
       [
         "White Sauce",
-        0.3
+        0.31
       ],
       [
         "BBQ Chicken",
-        2.6
+        2.68
       ],
       [
         "Beacon Supreme",
-        4.6
+        4.74
       ],
       [
         "Bernie",
-        2.6
+        2.68
       ],
       [
         "Classic Pepperoni",
-        1.1
+        1.13
       ],
       [
         "Hawaiian",
-        2.1
+        2.16
       ],
       [
         "Jibe",
-        2.1
+        2.16
       ],
       [
         "Mediterranean",
-        3.1
+        3.19
       ],
       [
         "Spicy Luau",
-        2.6
+        2.68
       ],
       [
         "Tree Hugger",
-        2.1
+        2.16
       ],
       [
         "Ultimate Cheese",
-        0.5
+        0.52
       ],
       [
         "Mexican Pizza",
-        2.6
+        2.68
       ],
       [
         "Buffalo Chicken Pizza",
-        2.6
+        2.68
       ],
       [
         "Chicken Bacon Ranch",
-        2.6
+        2.68
       ]
     ],
     "left_16": [
       [
         "Artichoke",
-        0.7
+        0.72
       ],
       [
         "Anchovies",
-        4.5
+        4.64
       ],
       [
         "Bacon",
-        1.5
+        1.55
       ],
       [
         "Banana Peppers",
-        0.7
+        0.72
       ],
       [
         "Basil",
-        0.7
+        0.72
       ],
       [
         "Broccoli",
-        0.7
+        0.72
       ],
       [
         "Chicken",
-        1.5
+        1.55
       ],
       [
         "Extra Cheese",
-        0.35
+        0.36
       ],
       [
         "Feta",
-        0.7
+        0.72
       ],
       [
         "Garlic",
-        0.4
+        0.41
       ],
       [
         "Green Olives",
-        0.7
+        0.72
       ],
       [
         "Green Onions",
-        0.7
+        0.72
       ],
       [
         "Green Peppers",
-        0.7
+        0.72
       ],
       [
         "Ground Beef w/ taco seasoning",
-        1.0
+        1.03
       ],
       [
         "Ham",
-        1.5
+        1.55
       ],
       [
         "Italian Sausage",
-        1.5
+        1.55
       ],
       [
         "Jalapenos",
-        0.7
+        0.72
       ],
       [
         "Mushrooms",
-        0.7
+        0.72
       ],
       [
         "Onions",
-        0.7
+        0.72
       ],
       [
         "Olives",
-        0.7
+        0.72
       ],
       [
         "Pepperoni",
-        1.5
+        1.55
       ],
       [
         "Pepperoncini",
-        0.7
+        0.72
       ],
       [
         "Pineapple",
-        0.7
+        0.72
       ],
       [
         "Pink Sauce",
-        0.4
+        0.41
       ],
       [
         "Red Sauce",
-        0.35
+        0.36
       ],
       [
         "Salami",
-        1.6
+        1.65
       ],
       [
         "Spinach",
-        0.7
+        0.72
       ],
       [
         "Tomatoes",
-        0.7
+        0.72
       ],
       [
         "White Sauce",
-        0.35
+        0.36
       ],
       [
         "BBQ Chicken",
-        3.2
+        3.3
       ],
       [
         "Beacon Supreme",
-        4.7
+        4.84
       ],
       [
         "Bernie",
-        2.7
+        2.78
       ],
       [
         "Classic Pepperoni",
-        1.2
+        1.24
       ],
       [
         "Hawaiian",
-        2.2
+        2.27
       ],
       [
         "Jibe",
-        2.7
+        2.78
       ],
       [
         "Mediterranean",
-        3.2
+        3.3
       ],
       [
         "Spicy Luau",
-        2.7
+        2.78
       ],
       [
         "Tree Hugger",
-        2.2
+        2.27
       ],
       [
         "Ultimate Cheese",
-        0.5
+        0.52
       ],
       [
         "Mexican Pizza",
-        2.7
+        2.78
       ],
       [
         "Buffalo Chicken Pizza",
-        3.2
+        3.3
       ],
       [
         "Chicken Bacon Ranch",
-        3.2
+        3.3
       ]
     ],
     "left_18": [
       [
         "Artichoke",
-        0.8
+        0.82
       ],
       [
         "Anchovies",
-        4.5
+        4.64
       ],
       [
         "Bacon",
-        2.0
+        2.06
       ],
       [
         "Banana Peppers",
-        0.8
+        0.82
       ],
       [
         "Basil",
-        0.8
+        0.82
       ],
       [
         "Broccoli",
-        0.8
+        0.82
       ],
       [
         "Chicken",
-        2.0
+        2.06
       ],
       [
         "Extra Cheese",
-        0.4
+        0.41
       ],
       [
         "Feta",
-        0.8
+        0.82
       ],
       [
         "Garlic",
-        0.5
+        0.52
       ],
       [
         "Green Olives",
-        0.8
+        0.82
       ],
       [
         "Green Onions",
-        0.8
+        0.82
       ],
       [
         "Green Peppers",
-        0.8
+        0.82
       ],
       [
         "Ground Beef w/ taco seasoning",
-        2.0
+        2.06
       ],
       [
         "Ham",
-        2.0
+        2.06
       ],
       [
         "Italian Sausage",
-        2.0
+        2.06
       ],
       [
         "Jalapenos",
-        0.8
+        0.82
       ],
       [
         "Mushrooms",
-        0.8
+        0.82
       ],
       [
         "Onions",
-        0.8
+        0.82
       ],
       [
         "Olives",
-        0.8
+        0.82
       ],
       [
         "Pepperoni",
-        2.0
+        2.06
       ],
       [
         "Pepperoncini",
-        0.8
+        0.82
       ],
       [
         "Pineapple",
-        0.8
+        0.82
       ],
       [
         "Pink Sauce",
-        0.4
+        0.41
       ],
       [
         "Red Sauce",
-        0.35
+        0.36
       ],
       [
         "Salami",
-        2.15
+        2.21
       ],
       [
         "Spinach",
-        0.8
+        0.82
       ],
       [
         "Tomatoes",
-        0.8
+        0.82
       ],
       [
         "White Sauce",
-        0.35
+        0.36
       ],
       [
         "BBQ Chicken",
-        3.25
+        3.35
       ],
       [
         "Beacon Supreme",
-        4.75
+        4.89
       ],
       [
         "Bernie",
-        2.75
+        2.83
       ],
       [
         "Classic Pepperoni",
-        1.25
+        1.29
       ],
       [
         "Hawaiian",
-        2.25
+        2.32
       ],
       [
         "Jibe",
-        3.25
+        3.35
       ],
       [
         "Mediterranean",
-        3.25
+        3.35
       ],
       [
         "Spicy Luau",
-        2.75
+        2.83
       ],
       [
         "Tree Hugger",
-        2.25
+        2.32
       ],
       [
         "Ultimate Cheese",
-        0.5
+        0.52
       ],
       [
         "Mexican Pizza",
-        2.75
+        2.83
       ],
       [
         "Buffalo Chicken Pizza",
-        3.25
+        3.35
       ],
       [
         "Chicken Bacon Ranch",
-        3.25
+        3.35
       ]
     ],
     "meats": [
       [
         "Bacon",
-        2.5
+        2.58
       ],
       [
         "Chicken Breast",
-        2.0
+        2.06
       ],
       [
         "Ham",
-        2.0
+        2.06
       ],
       [
         "Pepperoni",
-        2.0
+        2.06
       ],
       [
         "Salami",
-        2.0
+        2.06
       ],
       [
         "Turkey Breast",
-        2.0
+        2.06
       ],
       [
         "Prime Rib",
-        9.0
+        9.27
       ]
     ],
     "pasta_addins": [
       [
         "Artichoke",
-        0.5
+        0.52
       ],
       [
         "Baby Spinach",
-        0.5
+        0.52
       ],
       [
         "Bacon",
-        1.0
+        1.03
       ],
       [
         "Banana Pepper",
-        0.5
+        0.52
       ],
       [
         "Bell Peppers",
-        0.5
+        0.52
       ],
       [
         "Broccoli",
-        0.6
+        0.62
       ],
       [
         "Chicken",
-        1.5
+        1.55
       ],
       [
         "Garlic",
-        0.5
+        0.52
       ],
       [
         "Italian Sausage",
-        1.0
+        1.03
       ],
       [
         "Mushrooms",
-        0.5
+        0.52
       ],
       [
         "Meatballs",
-        1.5
+        1.55
       ],
       [
         "Olives",
-        0.5
+        0.52
       ],
       [
         "Onions",
-        0.5
+        0.52
       ],
       [
         "Pepperoncini",
-        0.5
+        0.52
       ],
       [
         "Tomatoes",
-        0.5
+        0.52
       ],
       [
         "Anchovies",
-        4.5
+        4.64
       ],
       [
         "Jalapenos",
-        0.5
+        0.52
       ]
     ],
     "pasta_noodle": [
@@ -1036,1213 +1038,1213 @@ window.BEACON_MODIFIERS = {
       ],
       [
         "Pink Sauce",
-        1.0
+        1.03
       ]
     ],
     "right_10": [
       [
         "Artichoke",
-        0.35
+        0.36
       ],
       [
         "Anchovies",
-        4.5
+        4.64
       ],
       [
         "Bacon",
-        0.75
+        0.77
       ],
       [
         "Banana Peppers",
-        0.35
+        0.36
       ],
       [
         "Basil",
-        0.35
+        0.36
       ],
       [
         "Broccoli",
-        0.75
+        0.77
       ],
       [
         "Chicken",
-        1.0
+        1.03
       ],
       [
         "Extra Cheese",
-        0.2
+        0.21
       ],
       [
         "Feta",
-        0.35
+        0.36
       ],
       [
         "Garlic",
-        0.35
+        0.36
       ],
       [
         "Green Olives",
-        0.35
+        0.36
       ],
       [
         "Green Onions",
-        0.35
+        0.36
       ],
       [
         "Green Peppers",
-        0.35
+        0.36
       ],
       [
         "Ground Beef w/ taco seasoning",
-        0.85
+        0.88
       ],
       [
         "Ham",
-        0.75
+        0.77
       ],
       [
         "Italian Sausage",
-        0.75
+        0.77
       ],
       [
         "Jalapeños",
-        0.35
+        0.36
       ],
       [
         "Mushrooms",
-        0.35
+        0.36
       ],
       [
         "Onions",
-        0.35
+        0.36
       ],
       [
         "Olives",
-        0.35
+        0.36
       ],
       [
         "Pepperoni",
-        0.75
+        0.77
       ],
       [
         "Pepperoncini",
-        0.35
+        0.36
       ],
       [
         "Pineapple",
-        0.35
+        0.36
       ],
       [
         "Red Sauce",
-        0.2
+        0.21
       ],
       [
         "Pink Sauce",
-        0.25
+        0.26
       ],
       [
         "Salami",
-        0.8
+        0.82
       ],
       [
         "Spinach",
-        0.35
+        0.36
       ],
       [
         "Tomatoes",
-        0.35
+        0.36
       ],
       [
         "White Sauce",
-        0.25
+        0.26
       ],
       [
         "BBQ Chicken",
-        2.6
+        2.68
       ],
       [
         "Beacon Supreme",
-        4.6
+        4.74
       ],
       [
         "Bernie",
-        2.6
+        2.68
       ],
       [
         "Classic Pepperonii",
-        1.1
+        1.13
       ],
       [
         "Hawaiian",
-        2.1
+        2.16
       ],
       [
         "Jibe",
-        2.6
+        2.68
       ],
       [
         "Mediterranean",
-        3.1
+        3.19
       ],
       [
         "Spicy Luau",
-        2.6
+        2.68
       ],
       [
         "Tree Hugger",
-        2.1
+        2.16
       ],
       [
         "Ultimate Cheese",
-        0.5
+        0.52
       ],
       [
         "Mexican Pizza",
-        2.6
+        2.68
       ],
       [
         "Buffalo Chicken Pizza",
-        3.1
+        3.19
       ],
       [
         "Chicken Bacon Ranch",
-        3.1
+        3.19
       ]
     ],
     "right_12": [
       [
         "Artichoke",
-        0.45
+        0.46
       ],
       [
         "Anchovies",
-        4.5
+        4.64
       ],
       [
         "Bacon",
-        1.0
+        1.03
       ],
       [
         "Banana Peppers",
-        0.45
+        0.46
       ],
       [
         "Basil",
-        0.45
+        0.46
       ],
       [
         "Broccoli",
-        0.45
+        0.46
       ],
       [
         "Chicken",
-        1.25
+        1.29
       ],
       [
         "Extra Cheese",
-        0.3
+        0.31
       ],
       [
         "Feta",
-        0.45
+        0.46
       ],
       [
         "Garlic",
-        0.3
+        0.31
       ],
       [
         "Green Olives",
-        0.45
+        0.46
       ],
       [
         "Green Onions",
-        0.45
+        0.46
       ],
       [
         "Green Peppers",
-        0.45
+        0.46
       ],
       [
         "Ground Beef w/ taco seasoning",
-        1.0
+        1.03
       ],
       [
         "Ham",
-        0.8
+        0.82
       ],
       [
         "Italian Sausage",
-        1.0
+        1.03
       ],
       [
         "Jalapenos",
-        0.45
+        0.46
       ],
       [
         "Mushrooms",
-        0.45
+        0.46
       ],
       [
         "Onions",
-        0.45
+        0.46
       ],
       [
         "Olives",
-        0.45
+        0.46
       ],
       [
         "Pepperoni",
-        1.0
+        1.03
       ],
       [
         "Pepperoncini",
-        0.45
+        0.46
       ],
       [
         "Pineapple",
-        0.8
+        0.82
       ],
       [
         "Pink Sauce",
-        0.35
+        0.36
       ],
       [
         "Red Sauce",
-        0.3
+        0.31
       ],
       [
         "Salami",
-        1.1
+        1.13
       ],
       [
         "Spinach",
-        0.45
+        0.46
       ],
       [
         "Tomatoes",
-        0.45
+        0.46
       ],
       [
         "White Sauce",
-        0.3
+        0.31
       ],
       [
         "BBQ Chicken",
-        3.1
+        3.19
       ],
       [
         "Beacon Supreme",
-        4.6
+        4.74
       ],
       [
         "Bernie",
-        2.6
+        2.68
       ],
       [
         "Classic Pepperoni",
-        1.1
+        1.13
       ],
       [
         "Hawaiian",
-        2.1
+        2.16
       ],
       [
         "Jibe",
-        2.6
+        2.68
       ],
       [
         "Mediterranean",
-        3.1
+        3.19
       ],
       [
         "Spicy Luau",
-        2.6
+        2.68
       ],
       [
         "Tree Hugger",
-        2.1
+        2.16
       ],
       [
         "Ultimate Cheese",
-        0.5
+        0.52
       ],
       [
         "Mexican Pizza",
-        2.6
+        2.68
       ],
       [
         "Buffalo Chicken Pizza",
-        3.1
+        3.19
       ],
       [
         "Chicken Bacon Ranch",
-        3.1
+        3.19
       ]
     ],
     "right_16": [
       [
         "Artichoke",
-        0.7
+        0.72
       ],
       [
         "Anchovies",
-        4.5
+        4.64
       ],
       [
         "Bacon",
-        1.5
+        1.55
       ],
       [
         "Banana Peppers",
-        0.7
+        0.72
       ],
       [
         "Basil",
-        0.7
+        0.72
       ],
       [
         "Broccoli",
-        0.7
+        0.72
       ],
       [
         "Chicken",
-        1.5
+        1.55
       ],
       [
         "Extra Cheese",
-        0.35
+        0.36
       ],
       [
         "Feta",
-        0.7
+        0.72
       ],
       [
         "Garlic",
-        0.4
+        0.41
       ],
       [
         "Green Olives",
-        0.7
+        0.72
       ],
       [
         "Green Onions",
-        0.7
+        0.72
       ],
       [
         "Green Peppers",
-        0.7
+        0.72
       ],
       [
         "Ground Beef w/ taco seasoning",
-        1.5
+        1.55
       ],
       [
         "Ham",
-        1.5
+        1.55
       ],
       [
         "Italian Sausage",
-        1.5
+        1.55
       ],
       [
         "Jalapenos",
-        0.7
+        0.72
       ],
       [
         "Mushrooms",
-        0.7
+        0.72
       ],
       [
         "Onions",
-        0.7
+        0.72
       ],
       [
         "Olives",
-        0.7
+        0.72
       ],
       [
         "Pepperoni",
-        1.5
+        1.55
       ],
       [
         "Pepperoncini",
-        0.7
+        0.72
       ],
       [
         "Pineapple",
-        0.7
+        0.72
       ],
       [
         "Pink Sauce",
-        0.4
+        0.41
       ],
       [
         "Red Sauce",
-        0.35
+        0.36
       ],
       [
         "Salami",
-        1.6
+        1.65
       ],
       [
         "Spinach",
-        0.7
+        0.72
       ],
       [
         "Tomatoes",
-        0.7
+        0.72
       ],
       [
         "White Sauce",
-        0.35
+        0.36
       ],
       [
         "BBQ Chicken",
-        3.2
+        3.3
       ],
       [
         "Beacon Supreme",
-        4.7
+        4.84
       ],
       [
         "Bernie",
-        2.7
+        2.78
       ],
       [
         "Classic Pepperoni",
-        1.2
+        1.24
       ],
       [
         "Hawaiian",
-        2.2
+        2.27
       ],
       [
         "Jibe",
-        2.7
+        2.78
       ],
       [
         "Mediterranean",
-        3.2
+        3.3
       ],
       [
         "Spicy Luau",
-        2.7
+        2.78
       ],
       [
         "Tree Hugger",
-        2.2
+        2.27
       ],
       [
         "Ultimate Cheese",
-        0.5
+        0.52
       ],
       [
         "Mexican Pizza",
-        2.7
+        2.78
       ],
       [
         "Buffalo Chicken Pizza",
-        3.2
+        3.3
       ],
       [
         "Chicken Bacon Ranch",
-        3.2
+        3.3
       ]
     ],
     "right_18": [
       [
         "Artichoke",
-        0.8
+        0.82
       ],
       [
         "Anchovies",
-        4.5
+        4.64
       ],
       [
         "Bacon",
-        2.0
+        2.06
       ],
       [
         "Banana Peppers",
-        0.8
+        0.82
       ],
       [
         "Basil",
-        0.8
+        0.82
       ],
       [
         "Broccoli",
-        0.8
+        0.82
       ],
       [
         "Chicken",
-        2.0
+        2.06
       ],
       [
         "Extra Cheese",
-        0.4
+        0.41
       ],
       [
         "Feta",
-        0.8
+        0.82
       ],
       [
         "Garlic",
-        0.5
+        0.52
       ],
       [
         "Green Olives",
-        0.8
+        0.82
       ],
       [
         "Green Onions",
-        0.8
+        0.82
       ],
       [
         "Green Peppers",
-        0.8
+        0.82
       ],
       [
         "Ground Beef w/ taco seasoning",
-        2.0
+        2.06
       ],
       [
         "Ham",
-        2.0
+        2.06
       ],
       [
         "Italian Sausage",
-        2.0
+        2.06
       ],
       [
         "Jalapenos",
-        0.8
+        0.82
       ],
       [
         "Mushrooms",
-        0.8
+        0.82
       ],
       [
         "Onions",
-        0.8
+        0.82
       ],
       [
         "Olives",
-        0.8
+        0.82
       ],
       [
         "Pepperoni",
-        2.0
+        2.06
       ],
       [
         "Pepperoncini",
-        0.8
+        0.82
       ],
       [
         "Pineapple",
-        1.1
+        1.13
       ],
       [
         "Pink Sauce",
-        0.45
+        0.46
       ],
       [
         "Red Sauce",
-        0.4
+        0.41
       ],
       [
         "Salami",
-        2.1
+        2.16
       ],
       [
         "Spinach",
-        0.8
+        0.82
       ],
       [
         "Tomatoes",
-        0.8
+        0.82
       ],
       [
         "White Sauce",
-        0.4
+        0.41
       ],
       [
         "BBQ Chicken",
-        3.25
+        3.35
       ],
       [
         "Beacon Supreme",
-        4.75
+        4.89
       ],
       [
         "Bernie",
-        2.75
+        2.83
       ],
       [
         "Classic Pepperoni",
-        1.25
+        1.29
       ],
       [
         "Hawaiian",
-        2.25
+        2.32
       ],
       [
         "Jibe",
-        3.25
+        3.35
       ],
       [
         "Mediterranean",
-        3.25
+        3.35
       ],
       [
         "Spicy Luau",
-        2.75
+        2.83
       ],
       [
         "Tree Hugger",
-        2.25
+        2.32
       ],
       [
         "Ultimate Cheese",
-        0.5
+        0.52
       ],
       [
         "Mexican Pizza",
-        2.75
+        2.83
       ],
       [
         "Buffalo Chicken Pizza",
-        3.25
+        3.35
       ],
       [
         "Chicken Bacon Ranch",
-        3.25
+        3.35
       ]
     ],
     "veggie_addons": [
       [
         "Lettuce",
-        0.6
+        0.62
       ],
       [
         "Spinach",
-        0.6
+        0.62
       ],
       [
         "Tomatoes",
-        0.6
+        0.62
       ],
       [
         "Red Onions",
-        0.6
+        0.62
       ],
       [
         "Pineapple",
-        0.6
+        0.62
       ],
       [
         "Mushrooms",
-        0.6
+        0.62
       ],
       [
         "Black Olives",
-        0.6
+        0.62
       ],
       [
         "Bell Peppers",
-        0.6
+        0.62
       ],
       [
         "Banana Peppers",
-        0.6
+        0.62
       ],
       [
         "Jalapenos",
-        0.6
+        0.62
       ],
       [
         "Pepperoncinis",
-        0.6
+        0.62
       ],
       [
         "Pickles",
-        0.6
+        0.62
       ],
       [
         "Cucumbers",
-        0.6
+        0.62
       ]
     ],
     "whole_10": [
       [
         "Artichoke",
-        0.6
+        0.62
       ],
       [
         "Anchovies",
-        4.5
+        4.64
       ],
       [
         "Bacon",
-        1.5
+        1.55
       ],
       [
         "Banana Peppers",
-        0.6
+        0.62
       ],
       [
         "Basil",
-        0.6
+        0.62
       ],
       [
         "Broccoli",
-        0.6
+        0.62
       ],
       [
         "Chicken",
-        2.0
+        2.06
       ],
       [
         "Extra Cheese",
-        1.0
+        1.03
       ],
       [
         "Feta",
-        0.6
+        0.62
       ],
       [
         "Garlic",
-        0.6
+        0.62
       ],
       [
         "Green Olives",
-        0.6
+        0.62
       ],
       [
         "Green Oniond",
-        0.6
+        0.62
       ],
       [
         "Green Peppers",
-        0.6
+        0.62
       ],
       [
         "Ground Beef w/ taco seasoning",
-        1.5
+        1.55
       ],
       [
         "Ham",
-        1.5
+        1.55
       ],
       [
         "Italian Sausage",
-        1.5
+        1.55
       ],
       [
         "Jalapeños",
-        0.6
+        0.62
       ],
       [
         "Mushrooms",
-        0.6
+        0.62
       ],
       [
         "Olives",
-        0.6
+        0.62
       ],
       [
         "Onions",
-        0.6
+        0.62
       ],
       [
         "Pepperoni",
-        1.5
+        1.55
       ],
       [
         "Pepperoncini",
-        0.6
+        0.62
       ],
       [
         "Pineapple",
-        0.6
+        0.62
       ],
       [
         "Pink Sauce",
-        0.5
+        0.52
       ],
       [
         "Red sauce",
-        0.25
+        0.26
       ],
       [
         "Salami",
-        1.5
+        1.55
       ],
       [
         "Spinach",
-        0.6
+        0.62
       ],
       [
         "Tomatoes",
-        0.6
+        0.62
       ],
       [
         "White sauce",
-        0.5
+        0.52
       ]
     ],
     "whole_12": [
       [
         "Artichoke",
-        0.75
+        0.77
       ],
       [
         "Anchovies",
-        4.5
+        4.64
       ],
       [
         "Bacon",
-        1.5
+        1.55
       ],
       [
         "Banana Peppers",
-        0.75
+        0.77
       ],
       [
         "Basil",
-        0.75
+        0.77
       ],
       [
         "Broccoli",
-        0.75
+        0.77
       ],
       [
         "Chicken",
-        1.5
+        1.55
       ],
       [
         "Extra Cheese",
-        1.25
+        1.29
       ],
       [
         "Feta",
-        0.75
+        0.77
       ],
       [
         "Garlic",
-        0.5
+        0.52
       ],
       [
         "Green Olives",
-        0.75
+        0.77
       ],
       [
         "Green Onions",
-        0.75
+        0.77
       ],
       [
         "Green Peppers",
-        0.75
+        0.77
       ],
       [
         "Ground Beef w/ taco seasoning",
-        1.5
+        1.55
       ],
       [
         "Ham",
-        1.5
+        1.55
       ],
       [
         "Italian Sausage",
-        1.5
+        1.55
       ],
       [
         "Jalapeños",
-        0.75
+        0.77
       ],
       [
         "Mushrooms",
-        0.75
+        0.77
       ],
       [
         "Onions",
-        0.75
+        0.77
       ],
       [
         "Olives",
-        0.75
+        0.77
       ],
       [
         "Pepperoni",
-        1.5
+        1.55
       ],
       [
         "Pepperoncinni",
-        0.75
+        0.77
       ],
       [
         "Pineapple",
-        0.75
+        0.77
       ],
       [
         "Pink Sauce",
-        0.6
+        0.62
       ],
       [
         "Red Sauce",
-        0.25
+        0.26
       ],
       [
         "Salami",
-        1.5
+        1.55
       ],
       [
         "Spinach",
-        0.75
+        0.77
       ],
       [
         "Tomatoes",
-        0.75
+        0.77
       ],
       [
         "White Sauce",
-        0.5
+        0.52
       ]
     ],
     "whole_16": [
       [
         "Artichoke",
-        1.25
+        1.29
       ],
       [
         "Anchovies",
-        4.5
+        4.64
       ],
       [
         "Bacon",
-        2.0
+        2.06
       ],
       [
         "Banana Peppers",
-        1.25
+        1.29
       ],
       [
         "Basil",
-        1.25
+        1.29
       ],
       [
         "Broccoli",
-        1.25
+        1.29
       ],
       [
         "Chicken",
-        2.75
+        2.83
       ],
       [
         "Extra Cheese",
-        0.75
+        0.77
       ],
       [
         "Feta",
-        1.25
+        1.29
       ],
       [
         "Garlic",
-        0.75
+        0.77
       ],
       [
         "Green Olives",
-        1.25
+        1.29
       ],
       [
         "Green Onions",
-        1.25
+        1.29
       ],
       [
         "Green Peppers",
-        1.25
+        1.29
       ],
       [
         "Ground Beef w/ taco seasoning",
-        2.0
+        2.06
       ],
       [
         "Ham",
-        2.0
+        2.06
       ],
       [
         "Italian Sausage",
-        2.0
+        2.06
       ],
       [
         "Jalapeños",
-        1.25
+        1.29
       ],
       [
         "Mushrooms",
-        1.25
+        1.29
       ],
       [
         "Olives",
-        1.25
+        1.29
       ],
       [
         "Onions",
-        1.25
+        1.29
       ],
       [
         "Pepperoni",
-        2.0
+        2.06
       ],
       [
         "Pepperoncinni",
-        1.25
+        1.29
       ],
       [
         "Pineapple",
-        1.25
+        1.29
       ],
       [
         "Pink Sauce",
-        0.75
+        0.77
       ],
       [
         "Red Sauce",
-        0.25
+        0.26
       ],
       [
         "Salami",
-        2.0
+        2.06
       ],
       [
         "Spinach",
-        1.25
+        1.29
       ],
       [
         "Tomatoes",
-        1.25
+        1.29
       ],
       [
         "White Sauce",
-        0.75
+        0.77
       ]
     ],
     "whole_18": [
       [
         "Artichoke",
-        1.5
+        1.55
       ],
       [
         "Anchovies",
-        4.5
+        4.64
       ],
       [
         "Bacon",
-        2.5
+        2.58
       ],
       [
         "Basil",
-        1.5
+        1.55
       ],
       [
         "Banana Peppers",
-        1.5
+        1.55
       ],
       [
         "Broccoli",
-        1.5
+        1.55
       ],
       [
         "Chicken",
-        3.0
+        3.09
       ],
       [
         "Extra Cheese",
-        1.0
+        1.03
       ],
       [
         "Feta",
-        1.5
+        1.55
       ],
       [
         "Garlic",
-        1.0
+        1.03
       ],
       [
         "Green Olives",
-        1.5
+        1.55
       ],
       [
         "Green Onions",
-        1.5
+        1.55
       ],
       [
         "Green Peppers",
-        1.5
+        1.55
       ],
       [
         "Ground Beef w/ taco seasoning",
-        2.5
+        2.58
       ],
       [
         "Ham",
-        2.5
+        2.58
       ],
       [
         "Italian Sausage",
-        2.5
+        2.58
       ],
       [
         "Jalapeños",
-        1.5
+        1.55
       ],
       [
         "Mushrooms",
-        1.5
+        1.55
       ],
       [
         "Olives",
-        1.5
+        1.55
       ],
       [
         "Onions",
-        1.5
+        1.55
       ],
       [
         "Pepperoni",
-        2.5
+        2.58
       ],
       [
         "Pepperoncinni",
-        1.5
+        1.55
       ],
       [
         "Pineapple",
-        1.5
+        1.55
       ],
       [
         "Pink Sauce",
-        1.0
+        1.03
       ],
       [
         "Red Sauce",
-        0.75
+        0.77
       ],
       [
         "Salami",
-        2.5
+        2.58
       ],
       [
         "Spinach",
-        1.5
+        1.55
       ],
       [
         "Tomatoes",
-        1.5
+        1.55
       ],
       [
         "White Sauce",
-        1.0
+        1.03
       ]
     ],
     "wing_flavors": [
@@ -2286,45 +2288,45 @@ window.BEACON_MODIFIERS = {
     "wing_sauce_side": [
       [
         "Ranch on the side",
-        0.5
+        0.52
       ],
       [
         "Blue Cheese on the side",
-        0.5
+        0.52
       ],
       [
         "BBQ on the side",
-        0.5
+        0.52
       ],
       [
         "Carolina on the side",
-        0.5
+        0.52
       ],
       [
         "Buffalo on the side",
-        0.5
+        0.52
       ],
       [
         "Louisiana on the side",
-        0.5
+        0.52
       ]
     ],
     "pizza_sauce_side": [
       [
         "Ranch on the side",
-        0.5
+        0.52
       ],
       [
         "Blue Cheese on the side",
-        0.5
+        0.52
       ],
       [
         "BBQ on the side",
-        0.5
+        0.52
       ],
       [
         "Buffalo on the side",
-        0.5
+        0.52
       ]
     ],
     "wing_side": [

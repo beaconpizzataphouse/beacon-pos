@@ -38,6 +38,12 @@
   var MENU = (typeof window !== "undefined" && window.BEACON_MENU) || null;
   var MODS = (typeof window !== "undefined" && window.BEACON_MODIFIERS) || null;
   var TAX_RATE = MENU ? MENU.taxRate : 0.06;
+  /* Cash discount (Vince, Dec 3 2026): menu prices are the CARD price
+     (Square catalog + 3%). A cash customer gets 3% back off the
+     subtotal, so cash pays the catalog price. This is a discount, not
+     a surcharge — it only lowers the price, never raises it, and it
+     applies only when the customer pays cash. */
+  var CASH_DISCOUNT_RATE = 0.03;
 
   var ORDERS_KEY = "beacon-pos-orders-v1";
   var COUNTER_KEY = "beacon-pos-counter-v1";
@@ -59,7 +65,9 @@
      place it lives: it is NOT in modifiers.json / modifiers.js, so
      a re-pull from Square can never wipe it. Shape matches
      modOptions: { name, display, priceCents }. */
-  var SOUP_EXTRAS = [{ name: "Sour Cream", display: "Sour Cream", priceCents: 50 }];
+  /* Custom soup extra (not in Square): Sour Cream, $0.52 — the card
+     price (50c catalog + 3%, Vince Dec 3 2026). */
+  var SOUP_EXTRAS = [{ name: "Sour Cream", display: "Sour Cream", priceCents: 52 }];
 
   var state = {
     tab: "pizzas",
@@ -67,6 +75,7 @@
     drinkGroup: null,       // Drinks tab filter: null = all groups, else a group index
     cart: [],               // { key, name, size, priceCents, qty, notes, category, detail, mods }
     orderType: "dine-in",
+    payMethod: "card",      // "card" | "cash" — cash gets the 3% discount
     tableName: "",
     pendingPizza: null,     // pizza awaiting a size choice
     flow: null,             // active modifier flow, see startPizzaFlow/startWingFlow/startSandwichFlow/startPastaFlow/startSoupFlow
@@ -473,8 +482,14 @@
     for (var i = 0; i < state.cart.length; i++) {
       subtotal += state.cart[i].priceCents * state.cart[i].qty;
     }
-    var tax = Math.round(subtotal * TAX_RATE);
-    return { subtotalCents: subtotal, taxCents: tax, totalCents: subtotal + tax };
+    /* Cash discount: 3% off the subtotal, before tax. Card pays the
+       menu price as-is. Tax is charged on the amount actually paid. */
+    var discount = state.payMethod === "cash"
+      ? Math.round(subtotal * CASH_DISCOUNT_RATE) : 0;
+    var taxable = subtotal - discount;
+    var tax = Math.round(taxable * TAX_RATE);
+    return { subtotalCents: subtotal, discountCents: discount,
+             taxCents: tax, totalCents: taxable + tax };
   }
 
   /* ---------------- orders (localStorage) ---------------- */
@@ -507,6 +522,8 @@
                  detail: l.detail || "", mods: l.mods || [] };
       }),
       subtotalCents: totals.subtotalCents,
+      discountCents: totals.discountCents,
+      payMethod: state.payMethod,
       taxCents: totals.taxCents,
       totalCents: totals.totalCents,
       placedAt: Date.now(),
@@ -518,6 +535,7 @@
     state.lastOrder = order;
     clearCart();
     state.tableName = "";
+    state.payMethod = "card";   // next order starts on Card again
     return order;
   }
 
@@ -1148,11 +1166,15 @@
     var empty = el("cart-empty");
     if (empty) empty.hidden = state.cart.length > 0;
     var totals = cartTotals();
-    var sub = el("subtotal"), tax = el("tax"), tot = el("total"), send = el("send-btn");
+    var sub = el("subtotal"), disc = el("discount"), discRow = el("discount-row"),
+        tax = el("tax"), tot = el("total"), send = el("send-btn");
     if (sub) sub.textContent = fmt(totals.subtotalCents);
+    if (disc) disc.textContent = "-" + fmt(totals.discountCents);
+    if (discRow) discRow.hidden = totals.discountCents <= 0;
     if (tax) tax.textContent = fmt(totals.taxCents);
     if (tot) tot.textContent = fmt(totals.totalCents);
     if (send) send.disabled = state.cart.length === 0;
+    renderPayButtons();
   }
 
   function renderOrdersCount() {
@@ -1166,6 +1188,16 @@
     var btns = wrap.querySelectorAll ? wrap.querySelectorAll(".type-btn") : [];
     for (var i = 0; i < btns.length; i++) {
       var on = btns[i].getAttribute && btns[i].getAttribute("data-type") === state.orderType;
+      if (btns[i].classList) btns[i].classList.toggle("active", !!on);
+    }
+  }
+
+  function renderPayButtons() {
+    var wrap = el("pay-method");
+    if (!wrap) return;
+    var btns = wrap.querySelectorAll ? wrap.querySelectorAll(".type-btn") : [];
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute && btns[i].getAttribute("data-pay") === state.payMethod;
       if (btns[i].classList) btns[i].classList.toggle("active", !!on);
     }
   }
@@ -2033,6 +2065,13 @@
     renderTypeButtons();
   }
 
+  function onPayClick(e) {
+    var btn = closestBtn(e.target, "data-pay");
+    if (!btn) return;
+    state.payMethod = btn.getAttribute("data-pay");
+    renderCart();   // re-totals with (or without) the cash discount
+  }
+
   function onSizeOptionsClick(e) {
     var btn = closestBtn(e.target, "data-size");
     if (!btn || !state.pendingPizza) return;
@@ -2062,6 +2101,7 @@
     if (typeof document === "undefined") return;
     var tabs = el("tabs"), grid = el("grid"), jump = el("drink-jump"),
         cart = el("cart-lines"), typeWrap = el("order-type"),
+        payWrap = el("pay-method"),
         tableInput = el("table-input"), send = el("send-btn"),
         clear = el("clear-btn"), ordersBtn = el("orders-btn"),
         back = el("back-btn"), sizeOpts = el("size-options"),
@@ -2082,6 +2122,7 @@
     }
     if (ordersList) ordersList.addEventListener("click", onOrdersClick);
     if (typeWrap) typeWrap.addEventListener("click", onTypeClick);
+    if (payWrap) payWrap.addEventListener("click", onPayClick);
     if (tableInput) {
       tableInput.addEventListener("input", function () { state.tableName = tableInput.value; });
     }
@@ -2123,7 +2164,8 @@
 
   /* ---------------- test / debug API ---------------- */
   var api = {
-    state: state, TAX_RATE: TAX_RATE, SIZE_LABELS: SIZE_LABELS,
+    state: state, TAX_RATE: TAX_RATE, CASH_DISCOUNT_RATE: CASH_DISCOUNT_RATE,
+    SIZE_LABELS: SIZE_LABELS,
     toCents: toCents, fmt: fmt, esc: esc,
     categoryById: categoryById, pizzaByName: pizzaByName,
     displayName: displayName, modSet: modSet, modOptions: modOptions,

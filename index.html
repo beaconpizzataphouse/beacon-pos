@@ -49,14 +49,21 @@
       <div id="cart-lines" class="cart-lines"></div>
       <div id="cart-empty" class="cart-empty">Tap items on the left to add them.</div>
 
+      <div class="pay-label">Payment</div>
+      <div id="pay-method" class="order-type" role="group" aria-label="Payment method">
+        <button type="button" class="type-btn active" data-pay="card">Card</button>
+        <button type="button" class="type-btn" data-pay="cash">Cash −3%</button>
+      </div>
+
       <div class="totals">
         <div class="total-row"><span>Subtotal</span><span id="subtotal">$0.00</span></div>
+        <div class="total-row discount-row" id="discount-row" hidden><span>Cash discount (3%)</span><span id="discount">−$0.00</span></div>
         <div class="total-row"><span>Sales tax (6%)</span><span id="tax">$0.00</span></div>
         <div class="total-row grand"><span>Total</span><span id="total">$0.00</span></div>
       </div>
 
       <button id="send-btn" class="send-btn" type="button" disabled>Send to kitchen</button>
-      <p class="pay-note">Pay in Square — this screen takes the order only.</p>
+      <p class="pay-note">Menu prices are the card price. Cash gets 3% off. Pay in Square — this screen takes the order only.</p>
     </aside>
   </main>
 

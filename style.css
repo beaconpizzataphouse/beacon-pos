@@ -290,6 +290,13 @@ button:disabled { opacity: 0.45; cursor: default; }
   font-size: 18px;
   padding: 4px 0;
 }
+.total-row.discount-row { color: #1a7f37; font-weight: 700; }
+.pay-label {
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+}
 .total-row.grand { font-size: 24px; font-weight: 800; padding-top: 8px; }
 
 .send-btn {
