@@ -2347,6 +2347,10 @@ window.BEACON_MODIFIERS = {
         0.0
       ],
       [
+        "Italian Dressing",
+        0.0
+      ],
+      [
         "Dry",
         0.0
       ]
