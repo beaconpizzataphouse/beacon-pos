@@ -571,6 +571,17 @@
     var list = loadOrders();
     list.push(order);
     saveOrders(list);
+    /* Cloud backup: POST the order to the Worker so it reaches the
+       Beacon KDS and is stored off this iPad. Fire-and-forget —
+       the local save above is the record; a failed POST is queued
+       and retried on the next send. The payload is built from the
+       cart (still intact here) because the saved order's items
+       carry no category and the KDS needs one per item. */
+    var backup = backupPayload(order, state.cart);
+    postBackup(backup).then(function (ok) {
+      if (!ok) queuePendingBackup(backup);
+    });
+    flushPendingBackup();
     state.lastOrder = order;
     clearCart();
     state.tableName = "";
@@ -596,6 +607,122 @@
   function removeOrder(number) {
     var list = loadOrders().filter(function (o) { return o.number !== number; });
     saveOrders(list);
+  }
+
+  /* ---------------- cloud backup (POS -> Worker -> Beacon KDS) ----
+     Every sent order is also POSTed to the Cloudflare Worker
+     (POST /pos-order), which stores it in KV. The Beacon KDS polls
+     the Worker and shows the order on the kitchen screens, and the
+     KV copy is the off-iPad backup of all transactions (the
+     Reports view already counts items/sizes from localStorage).
+     Fire-and-forget: the local save is the record, the POST must
+     never delay "Sent" or break sending when offline. A failed
+     POST is kept in a pending list and retried on the next
+     sendOrder. No Square call is made here — payment stays in
+     Square at the counter. */
+  var WORKER_URL = "https://beacon-order-api.beaconpizzataphouse.workers.dev";
+  var BACKUP_PENDING_KEY = "beacon-pos-backup-pending-v1";
+
+  /* Category names the KDS understands. Its station filter only
+     treats the singular "pizza" as a pizza, and its map passes
+     unknown categories through — so the backup copy normalizes
+     the POS menu ids ("pizzas", "sandwiches", "soups", "apps")
+     to the KDS set. The local order is untouched. */
+  var KDS_CATEGORY = { pizzas: "pizza", sandwiches: "sandwich", soups: "soup", apps: "side", desserts: "dessert", drinks: "drink" };
+  function kdsCategory(cat) { return KDS_CATEGORY[cat] || cat || ""; }
+
+  /* Build the backup payload for one saved POS order. Same order,
+     plus the fields the Worker/KDS need: a globally-unique
+     orderId, createdAt (ISO), customerName, and each item's
+     category (the saved order's items carry none, so the payload
+     is built from the cart lines). The localStorage order is NOT
+     changed. */
+  function backupPayload(order, cartLines) {
+    return {
+      orderId: "pos-" + order.number + "-" + order.placedAt,
+      number: order.number,
+      type: order.type,
+      name: order.name,
+      customerName: order.name || "Counter order",
+      items: (cartLines || []).map(function (l) {
+        return { name: l.name, size: l.size, qty: l.qty,
+                 priceCents: l.priceCents, notes: l.notes,
+                 detail: l.detail || "", mods: l.mods || [],
+                 category: kdsCategory(l.category) };
+      }),
+      subtotalCents: order.subtotalCents,
+      discountCents: order.discountCents,
+      payMethod: order.payMethod,
+      taxCents: order.taxCents,
+      totalCents: order.totalCents,
+      placedAt: order.placedAt,
+      createdAt: new Date(order.placedAt).toISOString(),
+      source: "pos"
+    };
+  }
+
+  function loadPendingBackup() {
+    try {
+      var raw = lsGet(BACKUP_PENDING_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+  function savePendingBackup(list) { lsSet(BACKUP_PENDING_KEY, JSON.stringify(list)); }
+
+  /* POST one backup payload. Resolves true on a 2xx {ok:true},
+     false otherwise (including no fetch / offline). Never throws. */
+  function postBackup(payload) {
+    if (typeof fetch !== "function") return Promise.resolve(false);
+    var p;
+    try {
+      p = fetch(WORKER_URL + "/pos-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) { return Promise.resolve(false); }
+    return Promise.resolve(p).then(function (res) {
+      if (!res || !res.ok) return false;
+      return res.json().then(function (d) { return !!(d && d.ok); })
+        .catch(function () { return false; });
+    }).catch(function () { return false; });
+  }
+
+  /* Queue a payload for later retry (dedup by orderId). The
+     read-modify-write here is synchronous, so it is atomic. */
+  function queuePendingBackup(payload) {
+    var pending = loadPendingBackup();
+    if (!pending.some(function (p) { return p && p.orderId === payload.orderId; })) {
+      pending.push(payload);
+      savePendingBackup(pending);
+    }
+    return pending.length;
+  }
+
+  /* Retry every pending backup payload, in order. The final save
+     merges with whatever is stored now (minus the ones this flush
+     sent), so a payload queued by a concurrent sendOrder is never
+     wiped by this flush's save. Never throws. Resolves to the
+     number of orders this flush sent. */
+  function flushPendingBackup() {
+    var pending = loadPendingBackup();
+    if (!pending.length) return Promise.resolve(0);
+    var sentIds = {};
+    var chain = Promise.resolve();
+    pending.forEach(function (payload) {
+      chain = chain.then(function () {
+        return postBackup(payload).then(function (ok) {
+          if (ok) sentIds[payload.orderId] = true;
+        });
+      });
+    });
+    return chain.then(function () {
+      var stored = loadPendingBackup();
+      var keep = stored.filter(function (p) { return p && !sentIds[p.orderId]; });
+      savePendingBackup(keep);
+      return Object.keys(sentIds).length;
+    }).catch(function () { return 0; });
   }
 
   /* ---------------- reports ----------------
@@ -2292,6 +2419,10 @@
     cartTotals: cartTotals, sendOrder: sendOrder,
     loadOrders: loadOrders, saveOrders: saveOrders, todaysOrders: todaysOrders,
     removeOrder: removeOrder,
+    WORKER_URL: WORKER_URL, BACKUP_PENDING_KEY: BACKUP_PENDING_KEY,
+    kdsCategory: kdsCategory, backupPayload: backupPayload,
+    postBackup: postBackup, queuePendingBackup: queuePendingBackup,
+    loadPendingBackup: loadPendingBackup, flushPendingBackup: flushPendingBackup,
     reportOrders: reportOrders, orderGross: orderGross,
     categoryForItem: categoryForItem, computeReport: computeReport,
     reportsHTML: reportsHTML, renderReports: renderReports,
