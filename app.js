@@ -262,10 +262,12 @@
         var side = coverage === "left" ? "Left" : "Right";
         detail = side + ": " + (names || "cheese only");
       } else {
-        detail = names; /* plain cheese BYO has no detail */
+        /* Whole pizza: label the toppings Whole: so the kitchen
+           can tell them apart from Left/Right picks. */
+        detail = names ? "Whole: " + names : ""; /* plain cheese BYO has no detail */
       }
     } else {
-      detail = names ? "+ " + names : "";
+      detail = names ? "Whole: " + names : "";
     }
     if (s.parts.length) {
       detail = detail ? detail + " \u00b7 " + s.parts.join(", ") : s.parts.join(", ");
