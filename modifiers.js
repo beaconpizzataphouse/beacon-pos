@@ -2345,6 +2345,10 @@ window.BEACON_MODIFIERS = {
       [
         "Spicy Mustard",
         0.0
+      ],
+      [
+        "Dry",
+        0.0
       ]
     ],
     "wing_side": [
