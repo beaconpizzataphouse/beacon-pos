@@ -59,15 +59,21 @@
   var BYO_NAME = "Build Your Own";
   var HALF_HALF_FLAVOR = "1/2 &1/2"; /* raw Square name; displayed "1/2 & 1/2" */
 
-  /* CUSTOM soup extras — OURS, not from Square. Square's modifier
+  /* CUSTOM soup add-ons — OURS, not from Square. Square's modifier
      data has no sour cream in any set, so Vince asked for it as a
-     $0.50 button anyway (Nov 22 2026). This constant is the only
-     place it lives: it is NOT in modifiers.json / modifiers.js, so
-     a re-pull from Square can never wipe it. Shape matches
-     modOptions: { name, display, priceCents }. */
-  /* Custom soup extra (not in Square): Sour Cream, $0.52 — the card
-     price (50c catalog + 3%, Vince Dec 3 2026). */
-  var SOUP_EXTRAS = [{ name: "Sour Cream", display: "Sour Cream", priceCents: 52 }];
+     $0.50 button anyway (Nov 22 2026). Dec 4 2026 he cut the soup
+     step down to just these four: Onions, Cheddar, Mozzarella/
+     Provolone (ONE blend option, not two), Sour Cream. This
+     constant is the only place they live: it is NOT in
+     modifiers.json / modifiers.js, so a re-pull from Square can
+     never wipe it. Shape matches modOptions: { name, display,
+     priceCents }. Prices are card prices (catalog + 3%). */
+  var SOUP_EXTRAS = [
+    { name: "Onions", display: "Onions", priceCents: 62 },
+    { name: "Cheddar", display: "Cheddar", priceCents: 52 },
+    { name: "Mozzarella/Provolone", display: "Mozzarella/Provolone", priceCents: 52 },
+    { name: "Sour Cream", display: "Sour Cream", priceCents: 52 }
+  ];
 
   var state = {
     tab: "pizzas",
@@ -430,20 +436,12 @@
   }
 
   /* Build a soup cart line from a finished add-ons flow.
-     cheeseNames / veggieNames: raw Square option names, in tap
-     order, priced from the cheese / veggie_addons sets.
-     extraNames: names from our custom SOUP_EXTRAS constant (Sour
-     Cream $0.50 — Square has no sour cream in any set, so it is
-     ours, not Square's). Nothing picked = plain soup. */
-  function buildSoupLine(name, priceCents, cheeseNames, veggieNames, extraNames) {
+     extraNames: names from our custom SOUP_EXTRAS constant, in tap
+     order, priced by soupExtraPrice. The soup step offers ONLY
+     that list (Dec 4 2026) — no cheese/veggie sections. Nothing
+     picked = plain soup. */
+  function buildSoupLine(name, priceCents, extraNames) {
     var mods = [];
-    function addMods(setKey, names) {
-      (names || []).forEach(function (n) {
-        mods.push({ name: displayName(n), priceCents: modPrice(setKey, n) });
-      });
-    }
-    addMods("cheese", cheeseNames);
-    addMods("veggie_addons", veggieNames);
     (extraNames || []).forEach(function (n) {
       mods.push({ name: n, priceCents: soupExtraPrice(n) });
     });
@@ -1347,8 +1345,6 @@
     state.flow = {
       kind: "soup", name: name, priceCents: priceCents,
       step: "addons",
-      cheese: {}, cheeseOrder: [],
-      veggies: {}, veggiesOrder: [],
       extras: {}, extrasOrder: []
     };
     renderFlow();
@@ -1404,8 +1400,6 @@
     }
     if (f.kind === "soup") {
       return { kind: "soup", name: f.name, priceCents: f.priceCents,
-        cheeseOrder: (f.cheeseOrder || []).slice(),
-        veggiesOrder: (f.veggiesOrder || []).slice(),
         extrasOrder: (f.extrasOrder || []).slice() };
     }
     return null;
@@ -1453,11 +1447,17 @@
         step: "sauce", sauce: p.sauce, noodle: p.noodle,
         addins: setFromOrder(p.addinsOrder), addinsOrder: p.addinsOrder.slice() };
     } else if (p.kind === "soup") {
+      /* Soup add-ons are now a single SOUP_EXTRAS list (Dec 4 2026).
+         Old lines may carry cheese/veggie picks; keep only the ones
+         still offered and drop the rest (they are off the menu). */
+      var kept = [];
+      var oldPicks = (p.cheeseOrder || []).concat(p.veggiesOrder || [], p.extrasOrder || []);
+      oldPicks.forEach(function (n) {
+        if (soupExtraPrice(n) > 0 && kept.indexOf(n) === -1) kept.push(n);
+      });
       f = { kind: "soup", name: p.name, priceCents: p.priceCents,
         step: "addons",
-        cheese: setFromOrder(p.cheeseOrder), cheeseOrder: p.cheeseOrder.slice(),
-        veggies: setFromOrder(p.veggiesOrder), veggiesOrder: p.veggiesOrder.slice(),
-        extras: setFromOrder(p.extrasOrder), extrasOrder: p.extrasOrder.slice() };
+        extras: setFromOrder(kept), extrasOrder: kept };
     }
     if (!f) return false;
     state.editingKey = key;
@@ -1694,15 +1694,7 @@
     } else if (f.kind === "soup") {
       t = f.name;
       s = "Add to your soup? (optional)";
-      html = '<h3 class="opt-section">Cheese</h3><div class="flow-grid">' +
-        modOptions("cheese").map(function (o) {
-          return optBtnHTML("cheese", o.name, o.display, o.priceCents, !!f.cheese[o.name]);
-        }).join("") + "</div>" +
-        '<h3 class="opt-section">Veggies</h3><div class="flow-grid">' +
-        modOptions("veggie_addons").map(function (o) {
-          return optBtnHTML("veggie", o.name, o.display, o.priceCents, !!f.veggies[o.name]);
-        }).join("") + "</div>" +
-        '<h3 class="opt-section">Extras</h3><div class="flow-grid">' +
+      html = '<h3 class="opt-section">Extras</h3><div class="flow-grid">' +
         SOUP_EXTRAS.map(function (o) {
           return optBtnHTML("extra", o.name, o.display, o.priceCents, !!f.extras[o.name]);
         }).join("") + "</div>" +
@@ -1793,15 +1785,16 @@
       }
       renderFlow();
     } else if (action === "cheese") {
-      togglePick(f.cheese, f.cheeseOrder, value);
-      renderFlow();
+      /* only flows with a cheese step carry f.cheese (sandwiches,
+         pasta) — a soup flow has none, so a stray pick is a no-op */
+      if (f.cheese) { togglePick(f.cheese, f.cheeseOrder, value); renderFlow(); }
     } else if (action === "veggie") {
-      togglePick(f.veggies, f.veggiesOrder, value);
-      renderFlow();
+      /* same guard as cheese: soup flows have no veggie pick set */
+      if (f.veggies) { togglePick(f.veggies, f.veggiesOrder, value); renderFlow(); }
     } else if (action === "extra") {
-      /* soup extras: our custom SOUP_EXTRAS options (Sour Cream) */
-      togglePick(f.extras, f.extrasOrder, value);
-      renderFlow();
+      /* soup add-ons: our custom SOUP_EXTRAS list (Onions, Cheddar,
+         Mozzarella/Provolone, Sour Cream) */
+      if (f.extras) { togglePick(f.extras, f.extrasOrder, value); renderFlow(); }
     } else if (action === "meat") {
       togglePick(f.meats, f.meatsOrder, value);
       renderFlow();
@@ -1967,7 +1960,7 @@
   function finishSoupFlow() {
     var f = state.flow;
     if (!f) return;
-    var line = buildSoupLine(f.name, f.priceCents, f.cheeseOrder, f.veggiesOrder, f.extrasOrder);
+    var line = buildSoupLine(f.name, f.priceCents, f.extrasOrder);
     if (line) addFlowLine(line, flowPayload(f));
     closeFlow();
     renderCart();
