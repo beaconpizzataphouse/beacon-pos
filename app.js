@@ -52,6 +52,46 @@
   var REPORTS_PIN_KEY = "beacon-pos-reports-pin-v1";
   var FIRST_ORDER_NUMBER = 101;
 
+  /* ---------------- employees ----------------
+     Who took the order. The four people who ring up customers are
+     Bernie, Vince, Chris, Ebey — that is the whole login list
+     (Vince, Dec 4 2026). The nightly-count crew (Alacia, Layla,
+     Ayva, Hailey, Kaitlyne) do counts, not the till, so they are
+     NOT on this list.
+     LOGIN IS PIN-ONLY (Vince: "just have them put in a four-digit
+     code... It knows it's them"). There is no name picker: the POS
+     shows the PIN pad, the employee types their unique 4-digit
+     code, and the code itself identifies who they are.
+     NO CODES IN THIS REPO. Vince sets the four codes ON THE POS,
+     in the manager setup (first run, or "Manager setup" on the
+     login pad). The code->name map lives ONLY in this iPad's
+     localStorage (EMPLOYEE_CODES_KEY) — the same pattern as the
+     Reports PIN: never in the source (this repo is public), never
+     in any file. If no codes are set yet, the setup opens on load
+     and nobody can log in until Vince sets them. The codes are an
+     identity check (who took the order), NOT security — the money
+     lock is the Reports PIN, which stays in this iPad's
+     localStorage only under its own key.
+     AUTO-LOGOUT: after EMPLOYEE_IDLE_TIMEOUT_MS with no activity
+     (no taps), the employee is logged out automatically, so the
+     next person must enter their code. Any tap resets the timer.
+     It NEVER logs out mid-order: while a cart is being built the
+     timer does not run, and the idle logout refuses to fire with
+     a non-empty cart — the logout happens once the order is sent
+     or the cart is cleared. The cart is never cleared by a logout.
+     The logged-in name rides on every order — the saved order,
+     the cloud backup, the receipt, the kitchen / bar tickets, the
+     KDS ticket, and the Reports "by employee" breakdown — until
+     the chip is tapped to switch or the idle timer logs them out.
+     The PIN check is local and works fully offline. */
+  var EMPLOYEE_NAMES = ["Bernie", "Vince", "Chris", "Ebey"];
+  var EMPLOYEE_CODES_KEY = "beacon-pos-employee-codes-v1";
+  var EMPLOYEE_KEY = "beacon-pos-employee-v1"; // logged-in name only, never a code
+  /* Auto-logout after 2 minutes of no activity. Change this one
+     number to change the timeout (milliseconds). */
+  var EMPLOYEE_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
+  var employeeIdleTimer = null;
+
   var SIZE_LABELS = { "12": "12\u2033", "16": "16\u2033", "18": "18\u2033", "gf": "GF 10\u2033" };
   var SIZE_ORDER = ["12", "16", "18", "gf"];
   /* topping sets are keyed by inch size; GF 10" uses the 10" sets */
@@ -108,9 +148,11 @@
     flow: null,             // active modifier flow, see startPizzaFlow/startWingFlow/startSandwichFlow/startPastaFlow/startSoupFlow
     editingKey: null,       // cart-line key being edited; null = the flow adds a fresh line
     lastOrder: null,
-    report: { period: "today", itemsMode: "gross", catsMode: "gross" },
+    report: { period: "today", itemsMode: "gross", catsMode: "gross", empsMode: "gross" },
     reportsUnlocked: false,  // in-memory only; leaving Reports (or reloading) locks it again
-    pin: null                // active PIN pad session, see openPinPad
+    pin: null,               // active PIN pad session, see openPinPad
+    employee: null,          // logged-in employee name (null = nobody logged in)
+    employeeIdleArmed: false // true while the auto-logout timer is running
   };
 
   /* ---------------- storage (safe when unavailable) ---------------- */
@@ -120,6 +162,10 @@
   }
   function lsSet(k, v) {
     try { if (typeof localStorage !== "undefined") localStorage.setItem(k, v); }
+    catch (e) { /* demo: ignore */ }
+  }
+  function lsRemove(k) {
+    try { if (typeof localStorage !== "undefined") localStorage.removeItem(k); }
     catch (e) { /* demo: ignore */ }
   }
 
@@ -243,7 +289,13 @@
   function addToCart(name, size, priceCents, category, detail, mods, flow) {
     var key = lineKey(name, size, detail || "", "");
     for (var i = 0; i < state.cart.length; i++) {
-      if (state.cart[i].key === key) { state.cart[i].qty += 1; return state.cart[i]; }
+      if (state.cart[i].key === key) {
+        state.cart[i].qty += 1;
+        /* Cart changed: re-evaluate the auto-logout timer (a
+           non-empty cart stops it). */
+        noteEmployeeActivity();
+        return state.cart[i];
+      }
     }
     var line = { key: key, name: name, size: size || "", priceCents: priceCents,
                  qty: 1, notes: "", category: category || "",
@@ -253,6 +305,7 @@
                     by tapping the line. Plain grid items have none. */
                  flow: flow || null };
     state.cart.push(line);
+    noteEmployeeActivity();
     return line;
   }
 
@@ -499,11 +552,16 @@
     if (!line) return;
     line.qty += delta;
     if (line.qty <= 0) removeLine(key);
+    noteEmployeeActivity();
   }
 
   function removeLine(key) {
     for (var i = 0; i < state.cart.length; i++) {
-      if (state.cart[i].key === key) { state.cart.splice(i, 1); return; }
+      if (state.cart[i].key === key) {
+        state.cart.splice(i, 1);
+        noteEmployeeActivity();
+        return;
+      }
     }
   }
 
@@ -514,7 +572,10 @@
     line.key = lineKey(line.name, line.size, line.detail, notes);
   }
 
-  function clearCart() { state.cart = []; }
+  function clearCart() {
+    state.cart = [];
+    noteEmployeeActivity();
+  }
 
   function cartTotals() {
     var subtotal = 0;
@@ -555,6 +616,7 @@
       number: nextOrderNumber(),
       type: state.orderType,
       name: state.tableName.trim(),
+      employee: state.employee || "",
       items: state.cart.map(function (l) {
         return { name: l.name, size: l.size, qty: l.qty,
                  priceCents: l.priceCents, notes: l.notes,
@@ -644,6 +706,7 @@
       type: order.type,
       name: order.name,
       customerName: order.name || "Counter order",
+      employee: order.employee || "",
       items: (cartLines || []).map(function (l) {
         return { name: l.name, size: l.size, qty: l.qty,
                  priceCents: l.priceCents, notes: l.notes,
@@ -838,11 +901,16 @@
     var gross = 0;
     var itemAgg = {};   /* key: name + KEY_SEP + size */
     var catAgg = {};    /* key: category id */
+    var empAgg = {};    /* key: employee name ("" = no employee on the order) */
     var hourAgg = {};   /* key: hour 0-23 */
     var dayAgg = {};    /* key: startOfDay(placedAt) */
     orders.forEach(function (o) {
       var og = orderGross(o);
       gross += og;
+      var emp = o.employee || "";
+      if (!empAgg[emp]) empAgg[emp] = { label: emp || "No employee", qty: 0, grossCents: 0 };
+      empAgg[emp].qty += 1;
+      empAgg[emp].grossCents += og;
       var h = new Date(o.placedAt).getHours();
       hourAgg[h] = (hourAgg[h] || 0) + og;
       var d = startOfDay(o.placedAt);
@@ -863,6 +931,7 @@
     });
     var items = Object.keys(itemAgg).map(function (k) { return itemAgg[k]; });
     var cats = Object.keys(catAgg).map(function (k) { return catAgg[k]; });
+    var emps = Object.keys(empAgg).map(function (k) { return empAgg[k]; });
     var buckets = [];
     if (period === "week") {
       for (var i = 6; i >= 0; i--) {
@@ -883,6 +952,8 @@
       topItemsByCount: sortTop(items, "count").slice(0, 10),
       topCategoriesByGross: sortTop(cats, "gross"),
       topCategoriesByCount: sortTop(cats, "count"),
+      byEmployeeByGross: sortTop(emps, "gross"),
+      byEmployeeByCount: sortTop(emps, "count"),
       buckets: buckets
     };
   }
@@ -996,11 +1067,141 @@
         '<div class="order-card-top"><span class="order-num">Order #' + o.number + "</span>" +
         '<span class="order-total">' + fmt(o.totalCents) + "</span></div>" +
         '<div class="order-meta">' + time + " &middot; " +
-        (o.type === "dine-in" ? "Dine-in" : "Pickup") + who + "</div>" +
+        (o.type === "dine-in" ? "Dine-in" : "Pickup") + who +
+        (o.employee ? " &middot; " + esc(o.employee) : "") + "</div>" +
         '<span class="order-status">' + esc(o.status) + " (demo)</span>" +
         "<ul class='order-items'>" + items + "</ul>" +
+        '<button type="button" class="order-receipt" data-print-receipt="' + o.number + '">Receipt</button>' +
         '<button type="button" class="order-remove" data-remove-order="' + o.number + '">Remove order</button></div>';
     }).join("");
+  }
+
+  /* ---------------- receipt (print) ----------------
+     The front register printer (Star TSP143IIILAN) has no CloudPRNT,
+     so the receipt prints from this iPad instead: "Print receipt"
+     fills a print-only area with the same layout as the Worker's
+     CloudPRNT receipt (see receiptDoc in worker.js) and calls
+     window.print(), which opens the iPad's print dialog — pick the
+     front printer (AirPrint). The layout matches the Square receipt
+     Vince sent (Dec 4 2026): logo, business name + address with
+     date/time/employee on the right, ticket number, FOR HERE /
+     TAKEOUT, items with mods + prices, Subtotal / Sales Tax / Total,
+     the cash-discount notice from the in-store sign, the gratuity
+     line, "Thank you!!!". No surcharge wording anywhere — the
+     surcharge is being turned off; the cash-discount wording
+     replaces it. This works offline (the receipt is built from the
+     saved order on this iPad); it never touches the network. */
+  function receiptWhen(order) {
+    var d = new Date(order.placedAt || Date.now());
+    if (isNaN(d.getTime())) return { date: "", time: "" };
+    return {
+      date: d.toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", year: "numeric" }),
+      time: d.toLocaleString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit", hour12: true })
+    };
+  }
+
+  /* Same half-prefix parsing as the Worker's receiptModPrefixes:
+     the detail's "Whole: A, B. Right: C" segments tell which mods
+     were on a half. "Whole" and anything else get no prefix. */
+  function receiptModPrefixes(detail) {
+    var map = {};
+    var d = String(detail || "").replace(/^\+ /, "");
+    d = d.split(" · ")[0];
+    d.split(". ").forEach(function (seg) {
+      var m = seg.match(/^(Left|Right|Whole):\s*(.*)$/);
+      if (!m || m[1] === "Whole") return;
+      m[2].split(",").forEach(function (n) {
+        var name = n.trim();
+        if (name) map[name] = m[1];
+      });
+    });
+    return map;
+  }
+
+  /* Mods with prices for the receipt ("Bacon ($1.50), Right
+     Mushrooms ($0.45)"). $0 mods show as just the name; "Dry"
+     reads "sandwich is dry", matching the ticket wording. */
+  function receiptModsLine(it) {
+    var mods = Array.isArray(it.mods) ? it.mods : [];
+    if (!mods.length) return "";
+    var prefixByName = receiptModPrefixes(it.detail || "");
+    var parts = mods.map(function (m) {
+      if (!m || !m.name) return "";
+      var name = m.name === "Dry" ? "sandwich is dry" : m.name;
+      var prefix = prefixByName[m.name] || "";
+      var label = prefix ? prefix + " " + name : name;
+      var cents = Number.isInteger(m.priceCents) ? m.priceCents : 0;
+      return cents > 0 ? label + " (" + fmt(cents) + ")" : label;
+    }).filter(Boolean);
+    return parts.join(", ");
+  }
+
+  function receiptItemHTML(it) {
+    var size = it.size ? esc(it.size) + " " : "";
+    var name = size + esc(it.name) + " \u00d7 " + (it.qty || 1);
+    var html = '<div class="rc-item"><span>' + name + "</span><span>" +
+      fmt((it.priceCents || 0) * (it.qty || 1)) + "</span></div>";
+    var mods = receiptModsLine(it);
+    if (mods) html += '<div class="rc-mods">' + esc(mods) + "</div>";
+    if (it.notes) html += '<div class="rc-mods">Note: ' + esc(it.notes) + "</div>";
+    return html;
+  }
+
+  function receiptTotalRow(label, cents) {
+    if (!Number.isInteger(cents)) return "";
+    return '<div class="rc-row"><span>' + esc(label) + "</span><span>" + fmt(cents) + "</span></div>";
+  }
+
+  /* The full customer receipt as HTML, mirroring receiptDoc in
+     worker.js line for line (same order, same wording). The logo is
+     the repo's logo.png; the CloudPRNT receipt uses the same image
+     as a Star raster bitmap. */
+  function receiptHTML(order) {
+    if (!order) return "";
+    var emp = order.employee || "";
+    var when = receiptWhen(order);
+    var html = '<div class="rc-receipt">' +
+      '<div class="rc-logo"><img src="logo.png" alt="Beacon Pizza &amp; Tap House"></div>' +
+      '<div class="rc-biz">Beacon Pizza and Tap House LLC.</div>' +
+      '<div class="rc-addr"><span>30401 N Old Highway 95<br>Athol, ID 83801-5261<br>(208) 561-5333<br>www.BeaconPizzaTapHouse.com</span>' +
+      '<span class="rc-when">' + esc(when.date) + "<br>" + esc(when.time) +
+      (emp ? "<br>" + esc(emp) : "") + "</span></div>" +
+      '<div class="rc-div"></div>' +
+      '<div class="rc-ticket">Ticket: #' + order.number +
+      (order.name ? "  " + esc(order.name) : "") + "</div>" +
+      '<div class="rc-div"></div>' +
+      '<div class="rc-here">' + (order.type === "dine-in" ? "FOR HERE" : "TAKEOUT") + "</div>" +
+      '<div class="rc-div"></div>';
+    (order.items || []).forEach(function (it) { html += receiptItemHTML(it); });
+    html += '<div class="rc-div"></div>' +
+      receiptTotalRow("Subtotal", order.subtotalCents);
+    if (order.discountCents > 0) {
+      html += '<div class="rc-row"><span>Cash discount (3%)</span><span>-' + fmt(order.discountCents) + "</span></div>";
+    }
+    html += receiptTotalRow("Sales Tax", order.taxCents) +
+      '<div class="rc-total"><span>Total</span><span>' + fmt(order.totalCents) + "</span></div>" +
+      '<div class="rc-div"></div>' +
+      '<div class="rc-note">Menu prices are our standard prices for payment by card. Pay cash and receive a 3% discount. No surcharge is added to card payments.</div>' +
+      '<div class="rc-note">Parties of 8 or more automatic 18% gratuity will be added.</div>' +
+      '<div class="rc-thanks">Thank you!!!</div>' +
+      "</div>";
+    return html;
+  }
+
+  /* Fill the print-only area and open the iPad's print dialog.
+     Returns true when the dialog was opened, false when there is
+     no print function (e.g. the test harness) — the receipt HTML is
+     still written into #print-area either way. */
+  function printReceipt(order) {
+    if (!order) return false;
+    var area = el("print-area");
+    if (!area) return false;
+    area.innerHTML = receiptHTML(order);
+    if (typeof window !== "undefined" && typeof window.print === "function") {
+      window.print();
+      return true;
+    }
+    return false;
   }
 
   /* ---------------- report view ---------------- */
@@ -1071,6 +1272,12 @@
           state.report.catsMode) +
         topListHTML(state.report.catsMode === "count" ? r.topCategoriesByCount : r.topCategoriesByGross,
           state.report.catsMode);
+      html += '<h3 class="report-section">By employee</h3>' +
+        segToggleHTML("emps-mode",
+          [{ value: "gross", label: "Gross" }, { value: "count", label: "Orders" }],
+          state.report.empsMode) +
+        topListHTML(state.report.empsMode === "count" ? r.byEmployeeByCount : r.byEmployeeByGross,
+          state.report.empsMode);
       html += '<h3 class="report-section">' +
         (period === "week" ? "Sales by day" : "Sales by hour") + "</h3>" +
         barsHTML(r.buckets);
@@ -1105,7 +1312,217 @@
     if (catsBtn) {
       state.report.catsMode = catsBtn.getAttribute("data-report-cats-mode");
       renderReports();
+      return;
     }
+    var empsBtn = closestBtn(e.target, "data-report-emps-mode");
+    if (empsBtn) {
+      state.report.empsMode = empsBtn.getAttribute("data-report-emps-mode");
+      renderReports();
+    }
+  }
+
+  /* ---------------- employee login (PIN-only) ----------------
+     PIN-only login (Vince, Dec 4 2026): the POS shows the PIN pad,
+     the employee types their unique 4-digit code, and the code
+     itself identifies who they are — no name picker, one step.
+     The code->name map lives ONLY in this iPad's localStorage
+     (EMPLOYEE_CODES_KEY). Vince sets the four codes in the manager
+     setup; nothing about the codes is in this file. The PIN check
+     is local and works fully offline. This is separate from the
+     Reports PIN lock (different codes, different storage key). */
+
+  /* The code->name map from localStorage (a JSON object whose keys
+     are 4-digit codes and whose values are employee names).
+     Returns {} when nothing is set yet or the stored value is
+     junk. Only 4-digit codes for people on EMPLOYEE_NAMES count. */
+  function loadEmployeeCodes() {
+    var raw = lsGet(EMPLOYEE_CODES_KEY);
+    if (typeof raw !== "string" || !raw) return {};
+    var map;
+    try { map = JSON.parse(raw); } catch (e) { return {}; }
+    if (!map || typeof map !== "object") return {};
+    var out = {};
+    Object.keys(map).forEach(function (code) {
+      var name = map[code];
+      if (/^\d{4}$/.test(code) && EMPLOYEE_NAMES.indexOf(name) !== -1) out[code] = name;
+    });
+    return out;
+  }
+
+  /* True when every one of the four has a code. Until then the
+     manager setup opens on load and nobody can log in. */
+  function employeeCodesSet() {
+    var map = loadEmployeeCodes();
+    return EMPLOYEE_NAMES.every(function (name) {
+      return Object.keys(map).some(function (code) { return map[code] === name; });
+    });
+  }
+
+  /* Save the four codes. nameToCode maps each person to their
+     4-digit code. Returns { ok: true } on success, or
+     { ok: false, error } when a code is missing, not 4 digits, or
+     used by two people — and in that case nothing is stored (the
+     old codes stay). */
+  function saveEmployeeCodes(nameToCode) {
+    if (!nameToCode || typeof nameToCode !== "object") {
+      return { ok: false, error: "Enter a code for each person." };
+    }
+    var seen = {};
+    for (var i = 0; i < EMPLOYEE_NAMES.length; i++) {
+      var name = EMPLOYEE_NAMES[i];
+      var code = nameToCode[name];
+      if (typeof code !== "string" || !/^\d{4}$/.test(code)) {
+        return { ok: false, error: name + " needs a 4-digit code." };
+      }
+      if (seen[code]) {
+        return { ok: false, error: "Two people can't share a code." };
+      }
+      seen[code] = name;
+    }
+    lsSet(EMPLOYEE_CODES_KEY, JSON.stringify(seen));
+    return { ok: true };
+  }
+
+  /* Manager reset (used by the setup's "clear" path and by tests):
+     forgets every code. After this, the setup opens on load again. */
+  function clearEmployeeCodes() {
+    lsRemove(EMPLOYEE_CODES_KEY);
+  }
+
+  /* Pure login check: a 4-digit code -> the person it belongs to.
+     On success the employee is logged in (and the name persisted). */
+  function employeeLoginByCode(code) {
+    var map = loadEmployeeCodes();
+    var name = map[String(code)];
+    if (!name) return false;
+    setEmployee(name);
+    return true;
+  }
+
+  function setEmployee(name) {
+    state.employee = name || null;
+    lsSet(EMPLOYEE_KEY, name || "");
+    renderEmployeeChip();
+    resetEmployeeIdleTimer();
+  }
+
+  function clearEmployee() {
+    setEmployee(null);
+    clearEmployeeIdleTimer();
+  }
+
+  function renderEmployeeChip() {
+    var chip = el("employee-chip");
+    if (!chip) return;
+    chip.textContent = state.employee ? state.employee : "Log in";
+    chip.title = state.employee
+      ? "Logged in as " + state.employee + " — tap to switch"
+      : "Tap to log in — every ticket shows who took the order";
+  }
+
+  /* ---------------- manager setup (Vince sets the codes) ----------------
+     First run, or "Manager setup" on the login pad: one row per
+     person, a 4-digit code box each. A blank box keeps that
+     person's existing code; a filled box replaces it. Codes are
+     stored on this iPad only — never shown back, never in a file. */
+  function employeeSetupHTML() {
+    var map = loadEmployeeCodes();
+    var byName = {};
+    Object.keys(map).forEach(function (code) { byName[map[code]] = code; });
+    return EMPLOYEE_NAMES.map(function (name) {
+      var set = !!byName[name];
+      return '<div class="employee-setup-row">' +
+        '<span class="employee-setup-name">' + esc(name) + "</span>" +
+        '<span class="employee-setup-status">' + (set ? "Code set" : "Not set") + "</span>" +
+        '<input id="emp-code-' + esc(name) + '" class="employee-setup-code" ' +
+        'type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" ' +
+        'autocomplete="off" placeholder="' + (set ? "New code" : "4-digit code") + '">' +
+        "</div>";
+    }).join("");
+  }
+
+  function openEmployeeSetup() {
+    var list = el("employee-setup-list");
+    if (list) list.innerHTML = employeeSetupHTML();
+    var err = el("employee-setup-error");
+    if (err) err.textContent = "";
+    var m = el("employee-setup-modal");
+    if (m) m.hidden = false;
+  }
+
+  function closeEmployeeSetup() {
+    var m = el("employee-setup-modal");
+    if (m) m.hidden = true;
+  }
+
+  /* Read the four code boxes (blank = keep the existing code for
+     that person), save, and on success close the setup and show
+     the login pad. Returns true when the codes were saved. */
+  function saveEmployeeSetupFromInputs() {
+    var map = loadEmployeeCodes();
+    var byName = {};
+    Object.keys(map).forEach(function (code) { byName[map[code]] = code; });
+    var nameToCode = {};
+    EMPLOYEE_NAMES.forEach(function (name) {
+      var input = el("emp-code-" + name);
+      var typed = input ? String(input.value || "").trim() : "";
+      nameToCode[name] = typed || byName[name] || "";
+    });
+    var res = saveEmployeeCodes(nameToCode);
+    var err = el("employee-setup-error");
+    if (!res.ok) {
+      if (err) err.textContent = res.error;
+      return false;
+    }
+    if (err) err.textContent = "";
+    closeEmployeeSetup();
+    if (!state.employee) openPinPad("employee");
+    return true;
+  }
+
+  /* ---------------- auto-logout ----------------
+     "Resets after no motion" (Vince). Any tap or keypress calls
+     noteEmployeeActivity(), which re-arms the timer. The timer
+     only runs while someone is logged in AND the cart is empty —
+     it never logs anyone out mid-order, and the cart is never
+     cleared by a logout. Once the order is sent (or the cart is
+     cleared) the timer starts again from the next activity. */
+  function clearEmployeeIdleTimer() {
+    if (employeeIdleTimer !== null) {
+      clearTimeout(employeeIdleTimer);
+      employeeIdleTimer = null;
+    }
+    state.employeeIdleArmed = false;
+  }
+
+  function resetEmployeeIdleTimer() {
+    clearEmployeeIdleTimer();
+    /* Nobody logged in, or an order is being built — no timer. */
+    if (!state.employee || state.cart.length > 0) return;
+    state.employeeIdleArmed = true;
+    employeeIdleTimer = setTimeout(function () {
+      employeeIdleTimer = null;
+      state.employeeIdleArmed = false;
+      employeeIdleLogout();
+    }, EMPLOYEE_IDLE_TIMEOUT_MS);
+  }
+
+  /* The timer fired (or a test called this directly): log out —
+     but only when no order is being built. */
+  function employeeIdleLogout() {
+    if (state.cart.length > 0) {
+      /* Mid-order: stay logged in, try again later. */
+      resetEmployeeIdleTimer();
+      return;
+    }
+    clearEmployee();
+    openPinPad("employee");
+  }
+
+  /* Any tap/keypress on the POS. Called from the document-level
+     listeners bound in init, and from renderCart (cart changes). */
+  function noteEmployeeActivity() {
+    resetEmployeeIdleTimer();
   }
 
   /* ---------------- reports PIN lock ----------------
@@ -1157,6 +1574,11 @@
       "current": ["Change code", "Enter your current code."],
       "new": ["Change code", "Enter a new 4-digit code."],
       "confirm": ["Change code", "Enter the new code again."]
+    },
+    employee: {
+      /* PIN-only login: the code itself identifies the person, so
+         there is no name to greet. */
+      "enter": ["Log in", "Enter your 4-digit code."]
     }
   };
 
@@ -1184,9 +1606,13 @@
     if (modal) modal.hidden = false;
     var prompt = (PIN_PROMPTS[p.mode] || {})[p.step] || PIN_PROMPTS.unlock.enter;
     var title = el("pin-title"), sub = el("pin-sub"),
-        dots = el("pin-dots"), err = el("pin-error");
+        dots = el("pin-dots"), err = el("pin-error"),
+        mgrBtn = el("pin-manager-setup");
     if (title) title.textContent = prompt[0];
     if (sub) sub.textContent = prompt[1];
+    /* "Manager setup" is only for the employee login pad — it is
+       how Vince reaches the screen where the four codes are set. */
+    if (mgrBtn) mgrBtn.hidden = p.mode !== "employee";
     if (dots) {
       var html = "";
       for (var i = 0; i < 4; i++) {
@@ -1204,6 +1630,18 @@
     var p = state.pin;
     if (!p || p.entry.length !== 4) return;
     var code = p.entry;
+    if (p.mode === "employee") {
+      /* PIN-only login: the 4-digit code itself identifies the
+         person (looked up in the local code->name map). A wrong
+         code just says so and lets them retry — no lockout. */
+      if (employeeLoginByCode(code)) {
+        closePinPad();
+      } else {
+        p.entry = "";
+        p.error = "Wrong code, try again.";
+      }
+      return;
+    }
     if (p.mode === "unlock") {
       if (pinMatches(code)) {
         state.reportsUnlocked = true;
@@ -1331,6 +1769,10 @@
     if (lines) lines.innerHTML = cartLinesHTML();
     var empty = el("cart-empty");
     if (empty) empty.hidden = state.cart.length > 0;
+    /* Cart changes are activity: a non-empty cart stops the
+       auto-logout timer (never log out mid-order); an emptied cart
+       (order sent / cleared) starts it again. */
+    noteEmployeeActivity();
     var totals = cartTotals();
     var sub = el("subtotal"), disc = el("discount"), discRow = el("discount-row"),
         tax = el("tax"), tot = el("total"), send = el("send-btn");
@@ -2199,6 +2641,7 @@
     renderCart();
     renderTypeButtons();
     renderOrdersCount();
+    renderEmployeeChip();
   }
 
   /* ---------------- events ---------------- */
@@ -2281,6 +2724,14 @@
   /* Saved orders are real customer orders, so removing one asks
      once ("Remove this order?") before deleting. */
   function onOrdersClick(e) {
+    var printBtn = closestBtn(e.target, "data-print-receipt");
+    if (printBtn) {
+      var pnum = parseInt(printBtn.getAttribute("data-print-receipt"), 10);
+      if (isNaN(pnum)) return;
+      var porder = loadOrders().filter(function (o) { return o.number === pnum; })[0];
+      if (porder) printReceipt(porder);
+      return;
+    }
     var rmBtn = closestBtn(e.target, "data-remove-order");
     if (!rmBtn) return;
     var number = parseInt(rmBtn.getAttribute("data-remove-order"), 10);
@@ -2336,6 +2787,9 @@
 
   function init() {
     if (typeof document === "undefined") return;
+    /* Restore the logged-in employee (name only, never a code) so a
+       reload mid-shift does not log anyone out. */
+    state.employee = lsGet(EMPLOYEE_KEY) || null;
     var tabs = el("tabs"), grid = el("grid"), jump = el("drink-jump"),
         cart = el("cart-lines"), typeWrap = el("order-type"),
         payWrap = el("pay-method"),
@@ -2343,12 +2797,17 @@
         clear = el("clear-btn"), ordersBtn = el("orders-btn"),
         back = el("back-btn"), sizeOpts = el("size-options"),
         sizeCancel = el("size-cancel"), confirmDone = el("confirm-done"),
+        confirmPrint = el("confirm-print"),
         sizeModal = el("size-modal"), confirmModal = el("confirm-modal"),
         flowModal = el("flow-modal"), ordersList = el("orders-list"),
         reportsBtn = el("reports-btn"), reportsBack = el("reports-back-btn"),
         reportsBody = el("reports-body"),
         pinKeys = el("pin-keys"), pinCancelBtn = el("pin-cancel"),
-        pinModal = el("pin-modal");
+        pinModal = el("pin-modal"), pinMgrBtn = el("pin-manager-setup"),
+        employeeChip = el("employee-chip"),
+        setupModal = el("employee-setup-modal"),
+        setupSave = el("employee-setup-save"),
+        setupCancel = el("employee-setup-cancel");
 
     if (tabs) tabs.addEventListener("click", onTabsClick);
     if (grid) grid.addEventListener("click", onGridClick);
@@ -2378,6 +2837,31 @@
     if (sizeOpts) sizeOpts.addEventListener("click", onSizeOptionsClick);
     if (sizeCancel) sizeCancel.addEventListener("click", closeSizePicker);
     if (confirmDone) confirmDone.addEventListener("click", hideConfirm);
+    if (confirmPrint) confirmPrint.addEventListener("click", function () {
+      printReceipt(state.lastOrder);
+    });
+    if (employeeChip) employeeChip.addEventListener("click", function () {
+      /* Tap the chip to log in (or switch): the PIN pad asks for a
+         code, and the code identifies the person. If no codes are
+         set yet, login is impossible — open the setup instead. */
+      if (!employeeCodesSet()) openEmployeeSetup();
+      else openPinPad("employee");
+    });
+    if (pinMgrBtn) pinMgrBtn.addEventListener("click", function () {
+      closePinPad();
+      openEmployeeSetup();
+    });
+    if (setupSave) setupSave.addEventListener("click", saveEmployeeSetupFromInputs);
+    if (setupCancel) setupCancel.addEventListener("click", closeEmployeeSetup);
+    if (setupModal) setupModal.addEventListener("click", function (e) {
+      if (e.target === setupModal) closeEmployeeSetup();
+    });
+    /* Any tap or keypress is activity: it resets the auto-logout
+       timer. (Bound on the document so taps on modals count too.) */
+    if (typeof document.addEventListener === "function") {
+      document.addEventListener("pointerdown", noteEmployeeActivity);
+      document.addEventListener("keydown", noteEmployeeActivity);
+    }
     if (sizeModal) sizeModal.addEventListener("click", function (e) {
       if (e.target === sizeModal) closeSizePicker();
     });
@@ -2389,6 +2873,14 @@
       onFlowClick(e);
     });
     renderAll();
+    /* First run: no codes set yet — Vince must set the four codes
+       before anyone can log in. Otherwise, if nobody is logged in,
+       show the login pad. Either way it does not block taking an
+       order: Cancel closes it and the "Log in" chip stays visible
+       in the top bar. */
+    if (!employeeCodesSet()) openEmployeeSetup();
+    else if (!state.employee) openPinPad("employee");
+    else resetEmployeeIdleTimer();
   }
 
   if (typeof document !== "undefined") {
@@ -2431,6 +2923,24 @@
     openReports: openReports, openPinPad: openPinPad, closePinPad: closePinPad,
     pinPress: pinPress, pinBackspace: pinBackspace, pinCancel: pinCancel,
     changePin: changePin, lockReports: lockReports,
+    EMPLOYEE_NAMES: EMPLOYEE_NAMES, EMPLOYEE_KEY: EMPLOYEE_KEY,
+    EMPLOYEE_CODES_KEY: EMPLOYEE_CODES_KEY,
+    EMPLOYEE_IDLE_TIMEOUT_MS: EMPLOYEE_IDLE_TIMEOUT_MS,
+    loadEmployeeCodes: loadEmployeeCodes, employeeCodesSet: employeeCodesSet,
+    saveEmployeeCodes: saveEmployeeCodes, clearEmployeeCodes: clearEmployeeCodes,
+    employeeLoginByCode: employeeLoginByCode,
+    setEmployee: setEmployee, clearEmployee: clearEmployee,
+    renderEmployeeChip: renderEmployeeChip,
+    employeeSetupHTML: employeeSetupHTML,
+    openEmployeeSetup: openEmployeeSetup, closeEmployeeSetup: closeEmployeeSetup,
+    saveEmployeeSetupFromInputs: saveEmployeeSetupFromInputs,
+    resetEmployeeIdleTimer: resetEmployeeIdleTimer,
+    clearEmployeeIdleTimer: clearEmployeeIdleTimer,
+    employeeIdleLogout: employeeIdleLogout,
+    noteEmployeeActivity: noteEmployeeActivity,
+    receiptWhen: receiptWhen, receiptModPrefixes: receiptModPrefixes,
+    receiptModsLine: receiptModsLine, receiptItemHTML: receiptItemHTML,
+    receiptHTML: receiptHTML, printReceipt: printReceipt,
     nextOrderNumber: nextOrderNumber,
     tabsHTML: tabsHTML, gridHTML: gridHTML, drinkJumpHTML: drinkJumpHTML,
     cartLinesHTML: cartLinesHTML, ordersHTML: ordersHTML,
