@@ -1025,6 +1025,10 @@ window.BEACON_MODIFIERS = {
       [
         "Gluten Free",
         0.0
+      ],
+      [
+        "No Pasta",
+        0.0
       ]
     ],
     "pasta_sauce": [
