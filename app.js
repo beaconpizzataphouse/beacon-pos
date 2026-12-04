@@ -75,6 +75,27 @@
     { name: "Sour Cream", display: "Sour Cream", priceCents: 52 }
   ];
 
+  /* Soup-specific FREE sides (Vince, Dec 4 2026): Cornbread with
+     the Smoked Brisket Chili, Oyster Crackers with the Clam
+     Chowder — $0, offered only on that soup, never the other one.
+     Keyed by the soup's exact menu name. Like SOUP_EXTRAS, ours
+     not Square's, and never in modifiers.json / modifiers.js. */
+  var SOUP_SIDES = {
+    "Smoked Brisket Chili": { name: "Cornbread", display: "Cornbread", priceCents: 0 },
+    "Clam Chowder": { name: "Oyster Crackers", display: "Oyster Crackers", priceCents: 0 }
+  };
+
+  /* All add-ons offered on one soup. Clam Chowder is crackers only
+     (Vince, Dec 4 2026 — no Onions/Cheddar/Mozzarella/Provolone/
+     Sour Cream on chowder, just Oyster Crackers). Any other soup
+     gets the four base extras plus its free side (if it has one). */
+  function soupOptionsFor(name) {
+    if (name === "Clam Chowder") return [SOUP_SIDES["Clam Chowder"]];
+    var opts = SOUP_EXTRAS.slice();
+    if (SOUP_SIDES[name]) opts.push(SOUP_SIDES[name]);
+    return opts;
+  }
+
   var state = {
     tab: "pizzas",
     view: "order",          // "order" | "orders" | "reports"
@@ -164,11 +185,16 @@
     return 0;
   }
 
-  /* Price of a custom soup extra by name (see SOUP_EXTRAS above).
-     Unknown names price at $0 — extras never come from Square. */
+  /* Price of a custom soup extra by name (see SOUP_EXTRAS and
+     SOUP_SIDES above). Unknown names price at $0 — extras never
+     come from Square. */
   function soupExtraPrice(name) {
     for (var i = 0; i < SOUP_EXTRAS.length; i++) {
       if (SOUP_EXTRAS[i].name === name) return SOUP_EXTRAS[i].priceCents;
+    }
+    var keys = Object.keys(SOUP_SIDES);
+    for (var j = 0; j < keys.length; j++) {
+      if (SOUP_SIDES[keys[j]].name === name) return SOUP_SIDES[keys[j]].priceCents;
     }
     return 0;
   }
@@ -436,9 +462,11 @@
   }
 
   /* Build a soup cart line from a finished add-ons flow.
-     extraNames: names from our custom SOUP_EXTRAS constant, in tap
-     order, priced by soupExtraPrice. The soup step offers ONLY
-     that list (Dec 4 2026) — no cheese/veggie sections. Nothing
+     extraNames: names from our custom SOUP_EXTRAS constant plus
+     that soup's free side from SOUP_SIDES (Cornbread on chili,
+     Oyster Crackers on chowder), in tap order, priced by
+     soupExtraPrice. The soup step offers ONLY that list
+     (Dec 4 2026) — no cheese/veggie sections. Nothing
      picked = plain soup. */
   function buildSoupLine(name, priceCents, extraNames) {
     var mods = [];
@@ -1447,13 +1475,17 @@
         step: "sauce", sauce: p.sauce, noodle: p.noodle,
         addins: setFromOrder(p.addinsOrder), addinsOrder: p.addinsOrder.slice() };
     } else if (p.kind === "soup") {
-      /* Soup add-ons are now a single SOUP_EXTRAS list (Dec 4 2026).
-         Old lines may carry cheese/veggie picks; keep only the ones
-         still offered and drop the rest (they are off the menu). */
+      /* Soup add-ons are now a single SOUP_EXTRAS list plus that
+         soup's free side (Dec 4 2026). Old lines may carry
+         cheese/veggie picks; keep only the ones still offered on
+         THIS soup and drop the rest (they are off the menu, or
+         belong to the other soup). A $0 side counts as offered —
+         price alone can't tell it from a removed pick. */
       var kept = [];
       var oldPicks = (p.cheeseOrder || []).concat(p.veggiesOrder || [], p.extrasOrder || []);
+      var offered = soupOptionsFor(p.name).map(function (o) { return o.name; });
       oldPicks.forEach(function (n) {
-        if (soupExtraPrice(n) > 0 && kept.indexOf(n) === -1) kept.push(n);
+        if (offered.indexOf(n) !== -1 && kept.indexOf(n) === -1) kept.push(n);
       });
       f = { kind: "soup", name: p.name, priceCents: p.priceCents,
         step: "addons",
@@ -1695,7 +1727,7 @@
       t = f.name;
       s = "Add to your soup? (optional)";
       html = '<h3 class="opt-section">Extras</h3><div class="flow-grid">' +
-        SOUP_EXTRAS.map(function (o) {
+        soupOptionsFor(f.name).map(function (o) {
           return optBtnHTML("extra", o.name, o.display, o.priceCents, !!f.extras[o.name]);
         }).join("") + "</div>" +
         '<button type="button" class="flow-skip" data-action="skip-all">' +
@@ -1793,7 +1825,9 @@
       if (f.veggies) { togglePick(f.veggies, f.veggiesOrder, value); renderFlow(); }
     } else if (action === "extra") {
       /* soup add-ons: our custom SOUP_EXTRAS list (Onions, Cheddar,
-         Mozzarella/Provolone, Sour Cream) */
+         Mozzarella/Provolone, Sour Cream) plus that soup's free
+         side — except Clam Chowder, which is Oyster Crackers only
+         (Vince, Dec 4 2026) */
       if (f.extras) { togglePick(f.extras, f.extrasOrder, value); renderFlow(); }
     } else if (action === "meat") {
       togglePick(f.meats, f.meatsOrder, value);
@@ -2201,7 +2235,8 @@
     categoryById: categoryById, pizzaByName: pizzaByName,
     displayName: displayName, modSet: modSet, modOptions: modOptions,
     modPrice: modPrice, toppingSetKey: toppingSetKey, splitHalfSet: splitHalfSet,
-    SOUP_EXTRAS: SOUP_EXTRAS, soupExtraPrice: soupExtraPrice,
+    SOUP_EXTRAS: SOUP_EXTRAS, SOUP_SIDES: SOUP_SIDES,
+    soupOptionsFor: soupOptionsFor, soupExtraPrice: soupExtraPrice,
     buildPizzaLine: buildPizzaLine, buildHalfHalfLine: buildHalfHalfLine,
     buildWingLine: buildWingLine,
     buildSandwichLine: buildSandwichLine, buildPastaLine: buildPastaLine,
