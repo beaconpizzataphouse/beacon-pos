@@ -21,6 +21,7 @@
       <span class="brand-sub">Front counter order screen</span>
     </div>
     <div class="topbar-actions">
+      <button id="employee-chip" class="employee-chip" type="button" title="Tap to log in">Log in</button>
       <button id="reports-btn" class="orders-btn" type="button">Reports</button>
       <button id="orders-btn" class="orders-btn" type="button">Orders <span id="orders-count" class="orders-count">0</span></button>
     </div>
@@ -114,7 +115,23 @@
       <p class="confirm-total">Total <span id="confirm-total">$0.00</span></p>
       <p class="confirm-demo">Demo: saved on this iPad only. It did not reach the kitchen.</p>
       <p class="confirm-pay">Take payment in Square.</p>
+      <button id="confirm-print" class="print-btn" type="button">Print receipt</button>
       <button id="confirm-done" class="send-btn" type="button">Start next order</button>
+    </div>
+  </div>
+
+  <!-- ============ EMPLOYEE CODES (manager setup) ============
+       Vince sets a 4-digit code for each person who rings up
+       customers (Bernie, Vince, Chris, Ebey). Codes are stored on
+       this iPad only — never in the repo, never in a file. -->
+  <div id="employee-setup-modal" class="modal" hidden>
+    <div class="modal-card employee-setup-card">
+      <h2>Employee codes</h2>
+      <p class="modal-sub">Give each person a 4-digit code. They type their code on the login pad — the code is how the POS knows who's working. Codes stay on this iPad only. Leave a box blank to keep that person's current code.</p>
+      <div id="employee-setup-list" class="employee-setup-list"></div>
+      <p id="employee-setup-error" class="pin-error"></p>
+      <button id="employee-setup-save" class="send-btn" type="button">Save codes</button>
+      <button id="employee-setup-cancel" class="cancel-btn" type="button">Cancel</button>
     </div>
   </div>
 
@@ -139,6 +156,7 @@
         <button type="button" class="pin-key" data-pin-key="0">0</button>
         <button type="button" class="pin-key" data-pin-key="back">&#9003;</button>
       </div>
+      <button id="pin-manager-setup" class="pin-manager-setup" type="button" hidden>Manager setup</button>
       <button id="pin-cancel" class="cancel-btn" type="button">Cancel</button>
     </div>
   </div>
@@ -146,5 +164,9 @@
   <script src="menu.js"></script>
   <script src="modifiers.js"></script>
   <script src="app.js"></script>
+
+  <!-- Print-only receipt (front register). Filled by printReceipt()
+       and shown only when printing — see @media print in style.css. -->
+  <div id="print-area" aria-hidden="true"></div>
 </body>
 </html>
