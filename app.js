@@ -70,6 +70,7 @@
     tableName: "",
     pendingPizza: null,     // pizza awaiting a size choice
     flow: null,             // active modifier flow, see startPizzaFlow/startWingFlow/startSandwichFlow/startPastaFlow/startSoupFlow
+    editingKey: null,       // cart-line key being edited; null = the flow adds a fresh line
     lastOrder: null,
     report: { period: "today", itemsMode: "gross", catsMode: "gross" },
     reportsUnlocked: false,  // in-memory only; leaving Reports (or reloading) locks it again
@@ -198,14 +199,18 @@
     return name + KEY_SEP + (size || "") + KEY_SEP + (detail || "") + KEY_SEP + (notes || "");
   }
 
-  function addToCart(name, size, priceCents, category, detail, mods) {
+  function addToCart(name, size, priceCents, category, detail, mods, flow) {
     var key = lineKey(name, size, detail || "", "");
     for (var i = 0; i < state.cart.length; i++) {
       if (state.cart[i].key === key) { state.cart[i].qty += 1; return state.cart[i]; }
     }
     var line = { key: key, name: name, size: size || "", priceCents: priceCents,
                  qty: 1, notes: "", category: category || "",
-                 detail: detail || "", mods: mods || [] };
+                 detail: detail || "", mods: mods || [],
+                 /* flow payload (see flowPayload): only lines built by a
+                    modifier flow carry one, and only those are editable
+                    by tapping the line. Plain grid items have none. */
+                 flow: flow || null };
     state.cart.push(line);
     return line;
   }
@@ -764,15 +769,23 @@
   function cartLinesHTML() {
     return state.cart.slice().reverse().map(function (l) {
       var sizePart = l.size ? ' <span class="line-size">' + esc(l.size) + "</span>" : "";
-      var detailPart = l.detail ? '<div class="line-detail">' + esc(l.detail) + "</div>" : "";
+      /* Lines built by a modifier flow are tappable: tap the item
+         (or the Edit button) to reopen the flow and change it.
+         Plain grid items have no flow and stay as they are. */
+      var editAttr = l.flow ? ' data-edit="' + esc(l.key) + '"' : "";
+      var detailPart = l.detail
+        ? '<div class="line-detail"' + editAttr + '>' + esc(l.detail) + "</div>" : "";
+      var editBtn = l.flow
+        ? '<button type="button" class="line-edit" data-edit="' + esc(l.key) + '">Edit</button>' : "";
       return '<div class="cart-line">' +
-        '<div class="line-top"><span class="line-name">' + esc(l.name) + sizePart + "</span>" +
+        '<div class="line-top"' + editAttr + '><span class="line-name">' + esc(l.name) + sizePart + "</span>" +
         '<span class="line-total">' + fmt(l.priceCents * l.qty) + "</span></div>" +
         detailPart +
         '<div class="line-controls">' +
         '<button type="button" class="qty-btn" data-qty="-1" data-key="' + esc(l.key) + '">&minus;</button>' +
         '<span class="qty">' + l.qty + "</span>" +
         '<button type="button" class="qty-btn" data-qty="1" data-key="' + esc(l.key) + '">+</button>' +
+        editBtn +
         '<button type="button" class="line-remove" data-remove="' + esc(l.key) + '">Remove</button>' +
         "</div>" +
         '<input class="line-notes" type="text" placeholder="Notes, e.g. extra cheese, no onions" ' +
@@ -1305,8 +1318,138 @@
 
   function closeFlow() {
     state.flow = null;
+    state.editingKey = null; /* an edit abandoned mid-flow stays as it was */
     var modal = el("flow-modal");
     if (modal) modal.hidden = true;
+  }
+
+  /* Rebuild a pick set ({ name: true }) from a tap-order list. */
+  function setFromOrder(order) {
+    var s = {};
+    (order || []).forEach(function (n) { s[n] = true; });
+    return s;
+  }
+
+  /* Snapshot the parts of a finished flow that an edit needs to
+     reopen it with the same picks. Plain data only (strings,
+     numbers, arrays, plain objects), deep-copied so later picks in
+     the edit flow never mutate the line's stored copy. */
+  function flowPayload(f) {
+    if (!f) return null;
+    var sauces = JSON.parse(JSON.stringify(f.sauces || {}));
+    var saucesOrder = (f.saucesOrder || []).slice();
+    if (f.kind === "pizza") {
+      return { kind: "pizza", pizzaName: f.pizzaName, sizeKey: f.sizeKey,
+        coverage: f.coverage,
+        pickedOrder: (f.pickedOrder || []).slice(),
+        picksBySide: JSON.parse(JSON.stringify(f.picksBySide)),
+        sauces: sauces, saucesOrder: saucesOrder };
+    }
+    if (f.kind === "wings") {
+      return { kind: "wings", name: f.name, priceCents: f.priceCents,
+        flavor: f.flavor, halves: (f.halves || []).slice(), celery: f.celery,
+        flats: f.flats, dryRub: f.dryRub, sauces: sauces, saucesOrder: saucesOrder };
+    }
+    if (f.kind === "sandwich") {
+      return { kind: "sandwich", name: f.name, priceCents: f.priceCents,
+        cheeseOrder: (f.cheeseOrder || []).slice(),
+        veggiesOrder: (f.veggiesOrder || []).slice(),
+        meatsOrder: (f.meatsOrder || []).slice() };
+    }
+    if (f.kind === "pasta") {
+      return { kind: "pasta", name: f.name, priceCents: f.priceCents,
+        sauce: f.sauce, noodle: f.noodle,
+        addinsOrder: (f.addinsOrder || []).slice() };
+    }
+    if (f.kind === "soup") {
+      return { kind: "soup", name: f.name, priceCents: f.priceCents,
+        cheeseOrder: (f.cheeseOrder || []).slice(),
+        veggiesOrder: (f.veggiesOrder || []).slice(),
+        extrasOrder: (f.extrasOrder || []).slice() };
+    }
+    return null;
+  }
+
+  /* Tap a cart line to change it: reopen its modifier flow with the
+     same picks already selected, so the crew changes what the
+     customer asked for instead of removing the line and starting
+     over. Only lines built by a flow carry a payload (plain grid
+     items have none and are not editable). Returns false when the
+     line cannot be edited. When the flow finishes, addFlowLine
+     swaps one unit of the original line for the edited one. */
+  function startEditFlow(key) {
+    var line = findLine(key);
+    if (!line || !line.flow) return false;
+    var p = line.flow;
+    var f = null;
+    if (p.kind === "pizza") {
+      f = { kind: "pizza", pizzaName: p.pizzaName, sizeKey: p.sizeKey,
+        isBYO: p.pizzaName === BYO_NAME, step: "toppings",
+        coverage: p.coverage,
+        side: (p.coverage === "left" || p.coverage === "right") ? p.coverage : null,
+        halfStep: 1,
+        picked: setFromOrder(p.pickedOrder), pickedOrder: p.pickedOrder.slice(),
+        picksBySide: JSON.parse(JSON.stringify(p.picksBySide)),
+        sauces: JSON.parse(JSON.stringify(p.sauces)),
+        saucesOrder: p.saucesOrder.slice() };
+    } else if (p.kind === "wings") {
+      f = { kind: "wings", name: p.name, priceCents: p.priceCents,
+        boneIn: p.name.indexOf("Bone-in") === 0,
+        step: "flavor", flavor: p.flavor, halves: p.halves.slice(),
+        celery: p.celery, flats: p.flats, dryRub: p.dryRub,
+        sauces: JSON.parse(JSON.stringify(p.sauces)),
+        saucesOrder: p.saucesOrder.slice() };
+    } else if (p.kind === "sandwich") {
+      f = { kind: "sandwich", name: p.name, priceCents: p.priceCents,
+        step: "cheese",
+        cheese: setFromOrder(p.cheeseOrder), cheeseOrder: p.cheeseOrder.slice(),
+        veggies: setFromOrder(p.veggiesOrder), veggiesOrder: p.veggiesOrder.slice(),
+        meats: setFromOrder(p.meatsOrder), meatsOrder: p.meatsOrder.slice() };
+    } else if (p.kind === "pasta") {
+      f = { kind: "pasta", name: p.name, priceCents: p.priceCents,
+        step: "sauce", sauce: p.sauce, noodle: p.noodle,
+        addins: setFromOrder(p.addinsOrder), addinsOrder: p.addinsOrder.slice() };
+    } else if (p.kind === "soup") {
+      f = { kind: "soup", name: p.name, priceCents: p.priceCents,
+        step: "addons",
+        cheese: setFromOrder(p.cheeseOrder), cheeseOrder: p.cheeseOrder.slice(),
+        veggies: setFromOrder(p.veggiesOrder), veggiesOrder: p.veggiesOrder.slice(),
+        extras: setFromOrder(p.extrasOrder), extrasOrder: p.extrasOrder.slice() };
+    }
+    if (!f) return false;
+    state.editingKey = key;
+    state.flow = f;
+    renderFlow();
+    var modal = el("flow-modal");
+    if (modal) modal.hidden = false;
+    return true;
+  }
+
+  /* Add a line built by a finished flow. When an edit is in
+     progress (state.editingKey), take one unit out of the original
+     line first — the edited line goes back in as its own line, and
+     merges with an identical one if there is one (so editing a
+     qty-2 line changes one unit and leaves the other alone, and
+     editing with no changes leaves the qty untouched). The
+     original line's notes carry over to the edited line. */
+  function addFlowLine(line, payload) {
+    var notes = "";
+    if (state.editingKey) {
+      var orig = findLine(state.editingKey);
+      if (orig) {
+        notes = orig.notes || "";
+        orig.qty -= 1;
+        if (orig.qty <= 0) removeLine(state.editingKey);
+      }
+      state.editingKey = null;
+    }
+    var added = addToCart(line.name, line.size, line.priceCents,
+      line.category, line.detail, line.mods, payload);
+    if (notes) {
+      added.notes = notes;
+      added.key = lineKey(added.name, added.size, added.detail, notes);
+    }
+    return added;
   }
 
   function optBtnHTML(action, value, label, priceCents, selected) {
@@ -1353,6 +1496,9 @@
     var title = el("flow-title"), sub = el("flow-sub"),
         opts = el("flow-options"), foot = el("flow-foot");
     var t = "", s = "", html = "", footHTML = "";
+    /* When editing a cart line, the final button saves the change
+       instead of adding a second item. */
+    var addLabel = state.editingKey ? "Save changes" : "Add to order";
     if (f.kind === "pizza") {
       t = f.pizzaName + " — " + (SIZE_LABELS[f.sizeKey] || f.sizeKey);
       if (f.step === "coverage") {
@@ -1378,7 +1524,7 @@
         html = modOptions("pizza_sauce_side").map(function (o) {
           return sauceStepperHTML(o, f.sauces[o.name] || 0);
         }).join("");
-        footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
+        footHTML = footBackHTML("Back") + footDoneHTML(addLabel, false);
       } else {
         var picks = flowPicks(f);
         var options = modOptions(toppingSetKey(f.sizeKey, f.side || f.coverage));
@@ -1395,18 +1541,18 @@
             toppingGridHTML(split.specialty, picks.picked);
           var doneLabel = (f.halfStep === 1)
             ? "Next: " + otherSide(f.side) + " half"
-            : "Add to order";
+            : addLabel;
           footHTML = footBackHTML("Back") + footDoneHTML(doneLabel, false);
         } else if (f.isBYO) {
           s = "Pick your toppings";
           html = toppingGridHTML(options, picks.picked);
-          footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
+          footHTML = footBackHTML("Back") + footDoneHTML(addLabel, false);
         } else {
           s = "Add extra toppings? (optional)";
           html = toppingGridHTML(options, picks.picked) +
             '<button type="button" class="flow-skip" data-action="skip-toppings">' +
             "No extra toppings</button>";
-          footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
+          footHTML = footBackHTML("Back") + footDoneHTML(addLabel, false);
         }
       }
     } else if (f.kind === "wings") {
@@ -1446,7 +1592,7 @@
           modOptions("wing_sauce_side").map(function (o) {
             return sauceStepperHTML(o, f.sauces[o.name] || 0);
           }).join("");
-        footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
+        footHTML = footBackHTML("Back") + footDoneHTML(addLabel, false);
       }
     } else if (f.kind === "sandwich") {
       t = f.name;
@@ -1469,7 +1615,7 @@
         html = '<div class="flow-grid">' + modOptions("meats").map(function (o) {
           return optBtnHTML("meat", o.name, o.display, o.priceCents, !!f.meats[o.name]);
         }).join("") + "</div>";
-        footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
+        footHTML = footBackHTML("Back") + footDoneHTML(addLabel, false);
       }
     } else if (f.kind === "pasta") {
       t = f.name;
@@ -1494,7 +1640,7 @@
         html = '<div class="flow-grid">' + modOptions("pasta_addins").map(function (o) {
           return optBtnHTML("addin", o.name, o.display, o.priceCents, !!f.addins[o.name]);
         }).join("") + "</div>";
-        footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
+        footHTML = footBackHTML("Back") + footDoneHTML(addLabel, false);
       }
     } else if (f.kind === "soup") {
       t = f.name;
@@ -1513,7 +1659,7 @@
         }).join("") + "</div>" +
         '<button type="button" class="flow-skip" data-action="skip-all">' +
         "No changes — add it as it comes</button>";
-      footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
+      footHTML = footBackHTML("Back") + footDoneHTML(addLabel, false);
     }
     if (title) title.textContent = t;
     if (sub) sub.textContent = s;
@@ -1650,8 +1796,11 @@
         renderFlow();
       } else {
         var name = f.pizzaName;
+        var editing = !!state.editingKey;
         closeFlow();
-        openSizePicker(name);
+        /* an edit backs out to the order, not to the size picker —
+           the size is fixed when editing */
+        if (!editing) openSizePicker(name);
       }
     } else if (f.kind === "wings") {
       if (f.step === "flavor") closeFlow();
@@ -1710,7 +1859,7 @@
     } else {
       line = buildPizzaLine(f.pizzaName, f.sizeKey, f.coverage, f.pickedOrder, sauceQtys);
     }
-    if (line) addToCart(line.name, line.size, line.priceCents, line.category, line.detail, line.mods);
+    if (line) addFlowLine(line, flowPayload(f));
     closeFlow();
     renderCart();
   }
@@ -1721,7 +1870,7 @@
     var sauceQtys = f.saucesOrder.map(function (n) { return [n, f.sauces[n]]; });
     var line = buildWingLine(f.name, f.priceCents, f.flavor, f.halves, f.celery,
       f.flats, f.dryRub, sauceQtys);
-    if (line) addToCart(line.name, line.size, line.priceCents, line.category, line.detail, line.mods);
+    if (line) addFlowLine(line, flowPayload(f));
     closeFlow();
     renderCart();
   }
@@ -1731,7 +1880,7 @@
     if (!f) return;
     var line = buildSandwichLine(f.name, f.priceCents,
       f.cheeseOrder, f.veggiesOrder, f.meatsOrder);
-    if (line) addToCart(line.name, line.size, line.priceCents, line.category, line.detail, line.mods);
+    if (line) addFlowLine(line, flowPayload(f));
     closeFlow();
     renderCart();
   }
@@ -1740,7 +1889,7 @@
     var f = state.flow;
     if (!f) return;
     var line = buildPastaLine(f.name, f.priceCents, f.sauce, f.noodle, f.addinsOrder);
-    if (line) addToCart(line.name, line.size, line.priceCents, line.category, line.detail, line.mods);
+    if (line) addFlowLine(line, flowPayload(f));
     closeFlow();
     renderCart();
   }
@@ -1749,7 +1898,7 @@
     var f = state.flow;
     if (!f) return;
     var line = buildSoupLine(f.name, f.priceCents, f.cheeseOrder, f.veggiesOrder, f.extrasOrder);
-    if (line) addToCart(line.name, line.size, line.priceCents, line.category, line.detail, line.mods);
+    if (line) addFlowLine(line, flowPayload(f));
     closeFlow();
     renderCart();
   }
@@ -1845,7 +1994,12 @@
       return;
     }
     var rmBtn = closestBtn(e.target, "data-remove");
-    if (rmBtn) { removeLine(rmBtn.getAttribute("data-remove")); renderCart(); }
+    if (rmBtn) { removeLine(rmBtn.getAttribute("data-remove")); renderCart(); return; }
+    /* Tap the item (or its Edit button) to change it: reopen its
+       modifier flow with the same picks. Qty, Remove and Notes
+       are checked first, so they keep working as before. */
+    var editEl = closestBtn(e.target, "data-edit");
+    if (editEl) { startEditFlow(editEl.getAttribute("data-edit")); }
   }
 
   function onCartInput(e) {
@@ -2000,7 +2154,7 @@
     openSizePicker: openSizePicker, closeSizePicker: closeSizePicker,
     startPizzaFlow: startPizzaFlow, startWingFlow: startWingFlow,
     startSandwichFlow: startSandwichFlow, startPastaFlow: startPastaFlow,
-    startSoupFlow: startSoupFlow,
+    startSoupFlow: startSoupFlow, startEditFlow: startEditFlow,
     closeFlow: closeFlow, renderFlow: renderFlow,
     flowPick: flowPick, flowBack: flowBack, flowDone: flowDone,
     finishPizzaFlow: finishPizzaFlow, finishWingFlow: finishWingFlow,

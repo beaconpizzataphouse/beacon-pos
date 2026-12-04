@@ -257,6 +257,19 @@ button:disabled { opacity: 0.45; cursor: default; }
   background: none;
   border: none;
 }
+/* Tap-to-edit: the item's name/detail is tappable (data-edit), and
+   flow-built lines also get an Edit button in the controls row. */
+.line-top[data-edit], .line-detail[data-edit] { cursor: pointer; }
+.line-edit {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--bg);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+}
 .line-notes {
   width: 100%;
   min-height: 42px;
