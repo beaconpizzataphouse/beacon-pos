@@ -412,8 +412,12 @@
      picked anywhere is the plain sandwich. Square's data has no
      "No ..." removal option, so removals stay in the Notes field.
      (Condiments used to stay in Notes too; they have their own set
-     now — Mayo, Mustard, Ketchup, Spicy Mustard, free.) */
-  function buildSandwichLine(name, priceCents, cheeseNames, veggieNames, meatNames, condimentNames) {
+     now — Mayo, Mustard, Ketchup, Spicy Mustard, free.)
+     bread: "No Bread" for a Meatball Sub ordered without bread
+     (Vince, Dec 4 2026) — a $0 mod shown first in the detail
+     ("+ No Bread, ..."); "With Bread" or null (skipped / other
+     sandwiches) adds no note and no cost. */
+  function buildSandwichLine(name, priceCents, cheeseNames, veggieNames, meatNames, condimentNames, bread) {
     var mods = [];
     function addMods(setKey, names) {
       (names || []).forEach(function (n) {
@@ -424,6 +428,8 @@
     addMods("veggie_addons", veggieNames);
     addMods("meats", meatNames);
     addMods("condiments", condimentNames);
+    /* "No Bread" leads the ticket so the kitchen sees it first. */
+    if (bread === "No Bread") mods.unshift({ name: "No Bread", priceCents: 0 });
     var total = priceCents;
     for (var i = 0; i < mods.length; i++) total += mods[i].priceCents;
     /* The ticket reads "sandwich is dry" for the Dry condiment
@@ -1302,8 +1308,11 @@
      toppings" skips the toppings step but still offers sauces.
      Wings: flavor -> half flavors (only for 1/2 & 1/2)
      -> celery -> extras. Sandwich: cheese -> veggies -> meats
-     (each step multi-pick, Done with nothing = no change; "No
-     changes" on the first step adds the sandwich plain). Pasta:
+     -> condiments (each step multi-pick, Done with nothing = no
+     change; "No changes" on the first step adds the sandwich
+     plain). The Meatball Sub starts with a bread step instead —
+     "With Bread" or "No Bread", both $0 (Vince, Dec 4 2026);
+     Back from cheese returns to it. Pasta:
      sauce -> noodle -> add-ins (sauce and noodle are single-pick
      with a Skip button; add-ins are multi-pick). Soup: one add-ons
      window (cheese + veggies + extras, multi-pick; Done with
@@ -1344,10 +1353,21 @@
     if (modal) modal.hidden = false;
   }
 
+  /* Only the Meatball Sub offers a bread choice (Vince, Dec 4
+     2026): "With Bread" or "No Bread", both $0, same price either
+     way. The bread step opens the flow for that sandwich only;
+     every other sandwich starts at cheese, as before. */
+  var SANDWICH_BREAD_OPTIONS = [
+    { name: "With Bread", display: "With Bread", priceCents: 0 },
+    { name: "No Bread", display: "No Bread", priceCents: 0 }
+  ];
+  function sandwichHasBreadStep(name) { return name === "Meatball Sub"; }
+
   function startSandwichFlow(name, priceCents) {
     state.flow = {
       kind: "sandwich", name: name, priceCents: priceCents,
-      step: "cheese",
+      step: sandwichHasBreadStep(name) ? "bread" : "cheese",
+      bread: null,
       cheese: {}, cheeseOrder: [],
       veggies: {}, veggiesOrder: [],
       meats: {}, meatsOrder: [],
@@ -1416,6 +1436,7 @@
     }
     if (f.kind === "sandwich") {
       return { kind: "sandwich", name: f.name, priceCents: f.priceCents,
+        bread: f.bread,
         cheeseOrder: (f.cheeseOrder || []).slice(),
         veggiesOrder: (f.veggiesOrder || []).slice(),
         meatsOrder: (f.meatsOrder || []).slice(),
@@ -1463,8 +1484,13 @@
         sauces: JSON.parse(JSON.stringify(p.sauces)),
         saucesOrder: p.saucesOrder.slice() };
     } else if (p.kind === "sandwich") {
+      /* Meatball Sub reopens at the bread step (its first step);
+         other sandwiches reopen at cheese, as before. An old line
+         saved before the bread step carries no bread pick — it
+         defaults to null (with bread, no note). */
       f = { kind: "sandwich", name: p.name, priceCents: p.priceCents,
-        step: "cheese",
+        step: sandwichHasBreadStep(p.name) ? "bread" : "cheese",
+        bread: p.bread || null,
         cheese: setFromOrder(p.cheeseOrder), cheeseOrder: p.cheeseOrder.slice(),
         veggies: setFromOrder(p.veggiesOrder), veggiesOrder: p.veggiesOrder.slice(),
         meats: setFromOrder(p.meatsOrder), meatsOrder: p.meatsOrder.slice(),
@@ -1671,7 +1697,14 @@
       }
     } else if (f.kind === "sandwich") {
       t = f.name;
-      if (f.step === "cheese") {
+      if (f.step === "bread") {
+        s = "Bread?";
+        html = '<div class="flow-grid">' + SANDWICH_BREAD_OPTIONS.map(function (o) {
+          return optBtnHTML("bread", o.name, o.display, o.priceCents, f.bread === o.name);
+        }).join("") + "</div>";
+        footHTML = footBackHTML("Back") +
+          '<button type="button" class="send-btn flow-done" data-action="skip">Skip</button>';
+      } else if (f.step === "cheese") {
         s = "Add or change cheese? (optional)";
         html = '<div class="flow-grid">' + modOptions("cheese").map(function (o) {
           return optBtnHTML("cheese", o.name, o.display, o.priceCents, !!f.cheese[o.name]);
@@ -1816,6 +1849,11 @@
         }
       }
       renderFlow();
+    } else if (action === "bread") {
+      /* Meatball Sub only: single-pick, advances to cheese on tap */
+      f.bread = value;
+      f.step = "cheese";
+      renderFlow();
     } else if (action === "cheese") {
       /* only flows with a cheese step carry f.cheese (sandwiches,
          pasta) — a soup flow has none, so a stray pick is a no-op */
@@ -1865,6 +1903,9 @@
     } else if (action === "skip") {
       if (f.kind === "pasta" && f.step === "sauce") { f.step = "noodle"; renderFlow(); }
       else if (f.kind === "pasta" && f.step === "noodle") { f.step = "addins"; renderFlow(); }
+      /* Meatball Sub bread step: skip = keep it as it comes (with
+         bread, no bread note) */
+      else if (f.kind === "sandwich" && f.step === "bread") { f.step = "cheese"; renderFlow(); }
     } else if (action === "skip-all") {
       if (f.kind === "sandwich") finishSandwichFlow();
       else if (f.kind === "pasta") finishPastaFlow();
@@ -1905,7 +1946,11 @@
         renderFlow();
       } else { f.step = "celery"; renderFlow(); }
     } else if (f.kind === "sandwich") {
-      if (f.step === "cheese") closeFlow();
+      if (f.step === "bread") closeFlow();
+      else if (f.step === "cheese") {
+        if (sandwichHasBreadStep(f.name)) { f.step = "bread"; renderFlow(); }
+        else closeFlow();
+      }
       else if (f.step === "veggies") { f.step = "cheese"; renderFlow(); }
       else if (f.step === "meats") { f.step = "veggies"; renderFlow(); }
       else { f.step = "meats"; renderFlow(); }
@@ -1976,7 +2021,7 @@
     var f = state.flow;
     if (!f) return;
     var line = buildSandwichLine(f.name, f.priceCents,
-      f.cheeseOrder, f.veggiesOrder, f.meatsOrder, f.condimentsOrder);
+      f.cheeseOrder, f.veggiesOrder, f.meatsOrder, f.condimentsOrder, f.bread);
     if (line) addFlowLine(line, flowPayload(f));
     closeFlow();
     renderCart();
