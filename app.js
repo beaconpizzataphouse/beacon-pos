@@ -1446,6 +1446,11 @@
     if (list) list.innerHTML = employeeSetupHTML();
     var err = el("employee-setup-error");
     if (err) err.textContent = "";
+    /* Hard lock: on first run (no codes set yet) there is no Cancel
+       — the setup cannot be skipped, or the POS would open with no
+       login at all. Once codes exist, Cancel is available. */
+    var cancelBtn = el("employee-setup-cancel");
+    if (cancelBtn) cancelBtn.hidden = !employeeCodesSet();
     var m = el("employee-setup-modal");
     if (m) m.hidden = false;
   }
@@ -1607,12 +1612,23 @@
     var prompt = (PIN_PROMPTS[p.mode] || {})[p.step] || PIN_PROMPTS.unlock.enter;
     var title = el("pin-title"), sub = el("pin-sub"),
         dots = el("pin-dots"), err = el("pin-error"),
-        mgrBtn = el("pin-manager-setup");
+        mgrBtn = el("pin-manager-setup"), cancelBtn = el("pin-cancel");
     if (title) title.textContent = prompt[0];
     if (sub) sub.textContent = prompt[1];
+    /* Hard lock (Vince, Dec 4 2026): on the employee login pad
+       with nobody logged in, there is no way past except a valid
+       code — so the Cancel button is hidden (a dead button would
+       just confuse), and "Manager setup" is hidden too (an
+       unauthenticated person must not reach the screen where the
+       codes are changed). To change codes, log in first, then tap
+       the employee chip and open the pad — both buttons show while
+       someone is logged in. */
+    var employeeLocked = (p.mode === "employee" && !state.employee);
+    if (cancelBtn) cancelBtn.hidden = employeeLocked;
     /* "Manager setup" is only for the employee login pad — it is
-       how Vince reaches the screen where the four codes are set. */
-    if (mgrBtn) mgrBtn.hidden = p.mode !== "employee";
+       how Vince reaches the screen where the four codes are set.
+       It shows only while someone is logged in. */
+    if (mgrBtn) mgrBtn.hidden = p.mode !== "employee" || !state.employee;
     if (dots) {
       var html = "";
       for (var i = 0; i < 4; i++) {
@@ -1721,6 +1737,13 @@
   }
 
   function pinCancel() {
+    /* Hard lock (Vince, Dec 4 2026): the employee login pad cannot
+       be cancelled when nobody is logged in — tapping Cancel (or
+       the dark area around the pad) must not skip the login. The
+       only way past is a valid 4-digit code. When someone IS
+       logged in (switching users) or the pad is for Reports,
+       Cancel just closes it. */
+    if (state.pin && state.pin.mode === "employee" && !state.employee) return;
     closePinPad();
   }
 
@@ -2832,7 +2855,14 @@
     if (pinKeys) pinKeys.addEventListener("click", onPinClick);
     if (pinCancelBtn) pinCancelBtn.addEventListener("click", pinCancel);
     if (pinModal) pinModal.addEventListener("click", function (e) {
-      if (e.target === pinModal) pinCancel();
+      if (e.target === pinModal) {
+        /* Hard lock: tapping the dark area around the employee
+           login pad does nothing while nobody is logged in — the
+           only way past is a valid code. (For Reports, or while
+           someone is logged in, a backdrop tap still cancels.) */
+        if (state.pin && state.pin.mode === "employee" && !state.employee) return;
+        pinCancel();
+      }
     });
     if (sizeOpts) sizeOpts.addEventListener("click", onSizeOptionsClick);
     if (sizeCancel) sizeCancel.addEventListener("click", closeSizePicker);
@@ -2852,9 +2882,18 @@
       openEmployeeSetup();
     });
     if (setupSave) setupSave.addEventListener("click", saveEmployeeSetupFromInputs);
-    if (setupCancel) setupCancel.addEventListener("click", closeEmployeeSetup);
+    if (setupCancel) setupCancel.addEventListener("click", function () {
+      /* Hard lock: on first run (no codes set yet) the setup cannot
+         be cancelled — the POS must not open with no login at all.
+         Once codes are set, Cancel just closes the setup. */
+      if (!employeeCodesSet()) return;
+      closeEmployeeSetup();
+    });
     if (setupModal) setupModal.addEventListener("click", function (e) {
-      if (e.target === setupModal) closeEmployeeSetup();
+      if (e.target === setupModal) {
+        if (!employeeCodesSet()) return;
+        closeEmployeeSetup();
+      }
     });
     /* Any tap or keypress is activity: it resets the auto-logout
        timer. (Bound on the document so taps on modals count too.) */
@@ -2873,11 +2912,13 @@
       onFlowClick(e);
     });
     renderAll();
-    /* First run: no codes set yet — Vince must set the four codes
-       before anyone can log in. Otherwise, if nobody is logged in,
-       show the login pad. Either way it does not block taking an
-       order: Cancel closes it and the "Log in" chip stays visible
-       in the top bar. */
+    /* Hard lock (Vince, Dec 4 2026): the POS requires a login.
+       First run, no codes set yet — Vince must set the four codes
+       before anyone can log in, and the setup cannot be skipped.
+       Otherwise, if nobody is logged in, the login pad shows and
+       cannot be dismissed (no Cancel, no backdrop tap, no Manager
+       setup) — the only way past is a valid 4-digit code. The POS
+       behind the pad is unreachable until someone logs in. */
     if (!employeeCodesSet()) openEmployeeSetup();
     else if (!state.employee) openPinPad("employee");
     else resetEmployeeIdleTimer();
